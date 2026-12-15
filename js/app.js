@@ -118,6 +118,12 @@ try { session = localStorage.getItem(SKEY); } catch (e) { }
 const ui = { view: '', pid: null, tab: 'genel', modal: null, pick: null, filter: 'aktif', draft: [] };
 
 ui.lr = null; ui.pin = '';
+/* telefona kurulum */
+let installEvt = null;
+const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; toast('Uygulama telefonunuza kuruldu.'); });
 
 /* ---------- simgeler ---------- */
 const IC = {
@@ -152,6 +158,9 @@ const IC = {
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  share: '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M7 10H5.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H17"/>',
+  more: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
   del: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM17 10l-4 4M13 10l4 4"/>'
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -242,7 +251,7 @@ function vLogin() {
 ${bldg(0.62)}
 <div><h1>Projeniz, adım adım gözünüzün önünde.</h1>
 <ul class="how"><li><span class="ico">${ic('camera')}</span>Usta işi bitirir, fotoğrafını çeker.</li><li><span class="ico">${ic('checkc')}</span>Mimar kontrol eder ve onaylar.</li><li><span class="ico">${ic('home')}</span>Müşteri ilerlemeyi anında görür.</li></ul></div></section>
-<section class="lform">${right}</section></div>`;
+<section class="lform">${right}${!ui.lr && !standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
 }
 
 /* ---------- gezinme ---------- */
@@ -403,6 +412,7 @@ function vPeople() {
 function vSettings() {
   return `<div class="wrap sec"><h1>Ayarlar</h1></div><div class="wrap grid">
 <section class="card form"><h2>Onay akışı</h2><label class="switch" for="appr"><span>Usta işi bitirince önce mimar onaylasın</span><input type="checkbox" id="appr" data-a="appr" ${db.settings.approval ? 'checked' : ''}></label><p class="small mute">Kapatırsanız usta “Bitirdim” dediği anda iş tamamlanmış sayılır ve müşteri hemen görür.</p></section>
+<section class="card form"><h2>Telefona kurulum</h2><p class="small mute">Müşteri ve ustalarınız uygulamayı telefonlarına kurup ana ekrandan açabilir. Uygulama mağazası gerekmez.</p><div><button data-a="install">${ic('phone')}Nasıl kurulur?</button></div></section>
 <section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`;
 }
 
@@ -506,6 +516,11 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
 <fieldset style="border:0;margin:0;padding:0;display:grid;gap:8px"><legend class="small" style="font-weight:600;margin-bottom:8px">Ne bildirmek istiyorsun?</legend><div class="two">${[['Malzeme', 'Malzeme lazım', 'box'], ['Sorun', 'Sorun var', 'alert'], ['Soru', 'Sorum var', 'chat']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="kind" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset>
 <label for="it">Açıklama<textarea id="it" name="text" required placeholder="Örn. 4 m² daha duvar seramiği gerekiyor, aynı seri."></textarea></label><button class="pri lg">${ic('send')}Mimara gönder</button></form>`);
   }
+  if (k === 'install') {
+    const ios = `<section class="card form" style="box-shadow:none"><h3>iPhone / iPad</h3><ol class="howto"><li><span class="ico">${ic('share')}</span><span><b>Safari</b> ile açın ve alttaki <b>Paylaş</b> simgesine dokunun.</span></li><li><span class="ico">${ic('plus')}</span><span>Listeyi kaydırıp <b>Ana Ekrana Ekle</b>'ye dokunun.</span></li><li><span class="ico">${ic('check')}</span><span>Sağ üstte <b>Ekle</b>'ye dokunun. YLCN simgesi ana ekranda.</span></li></ol></section>`;
+    const and = `<section class="card form" style="box-shadow:none"><h3>Android</h3><ol class="howto"><li><span class="ico">${ic('more')}</span><span><b>Chrome</b> ile açın ve sağ üstteki <b>⋮</b> menüsüne dokunun.</span></li><li><span class="ico">${ic('phone')}</span><span><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>'yi seçin.</span></li><li><span class="ico">${ic('check')}</span><span><b>Yükle</b>'ye dokunun. YLCN uygulama listenizde.</span></li></ol></section>`;
+    return sheet('Telefona kur', `<p class="mute">Kurulunca YLCN simgesiyle ana ekrandan açılır, tam ekran çalışır, internet zayıfken bile açılır.</p>${isIOS ? ios + and : and + ios}`);
+  }
   if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" inputmode="numeric" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri lg">${ic('check')}Kaydet</button></form>`);
   if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required placeholder="Örn. Balkona deck kaplama"></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" inputmode="numeric" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" inputmode="numeric" value="0"></label></div><p class="small mute">Müşteriye bildirim gider. Onaylarsa tutar hesaba eklenir.</p><button class="pri lg">${ic('send')}Müşteriye gönder</button></form>`);
   if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:600;margin-bottom:8px">Rolü</legend><div class="two">${[['worker', 'Usta', 'tool'], ['client', 'Müşteri', 'home'], ['admin', 'Ofis', 'building']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="role" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset><div class="two"><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label><label for="up">Telefon<input id="up" name="phone" type="tel" inputmode="tel"></label></div><p class="small mute">4 haneli giriş kodu otomatik verilir. Sonra WhatsApp ile davet gönderebilirsiniz.</p><button class="pri lg">${ic('plus')}Ekle</button></form>`);
@@ -529,7 +544,7 @@ function route(u) {
 }
 function render() {
   const u = me(), app = $('#app');
-  if (!u) { app.innerHTML = vLogin(); return; }
+  if (!u) { app.innerHTML = vLogin() + (ui.modal === 'install' ? vModal({}) : ''); return; }
   app.innerHTML = vTop(u) + `<main>${route(u)}</main>` + vModal(u);
   const c = $('#chat'); if (c) c.scrollTop = c.scrollHeight;
 }
@@ -549,6 +564,7 @@ function tryLogin() {
   else { ui.pin = ''; render(); const d = $('#dots'); if (d) { d.classList.add('err'); d.setAttribute('aria-label', 'Kod hatalı, tekrar deneyin'); } toast('Kod hatalı, tekrar deneyin.', 1); }
 }
 const A = {
+  install: async () => { if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; } else { ui.modal = 'install'; render(); } },
   lrole: id => { ui.lr = id; ui.pick = null; render(); },
   pick: id => { ui.pick = id; ui.pin = ''; render(); },
   lback: () => { if (ui.pick) ui.pick = null; else ui.lr = null; ui.pin = ''; render(); },

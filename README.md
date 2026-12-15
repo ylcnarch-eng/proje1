@@ -116,6 +116,33 @@ Benzer şantiye yönetimi ürünlerinde (Buildertrend, Procore, Fieldwire, CoCon
 | Telefona anlık bildirim (push) ve SMS | Uygulama kapalıyken de haber verir | Canlı sürümde |
 | Teslim tutanağı ve dijital imza | Resmi teslim kaydı | Canlı sürümde |
 
+## Telefona uygulama olarak kurma (iPhone ve Android)
+
+Uygulama bir **PWA**'dır: mağazaya gerek kalmadan telefonun ana ekranına kurulur, kendi simgesiyle tam ekran açılır ve internet zayıfken de çalışır.
+
+Bunun için önce uygulamanın kendi web adresinde yayında olması gerekir. Önerilen yollar:
+
+1. **Netlify Drop (en kolayı, 1 dakika):** `ylcn-app.zip` dosyasını açın. Çıkan klasörü [app.netlify.com/drop](https://app.netlify.com/drop) sayfasına sürükleyin. Size `https://...netlify.app` adresi verilir.
+2. **Vercel veya Netlify + GitHub (otomatik güncellenir):** Siteyi bu depoya bağlayın, dal olarak `claude/ylcn-architecture-app` (ya da birleştirdikten sonra `main`) seçin. Her yeni gönderimde site kendiliğinden güncellenir.
+3. **Kendi alan adınız:** Örneğin `uygulama.ylcnarchitecture.com`, iki seçenekte de ayarlardan bağlanır.
+
+Adres hazır olunca:
+
+- **iPhone:** Safari'de adresi açın → **Paylaş** → **Ana Ekrana Ekle** → **Ekle**.
+- **Android:** Chrome'da adresi açın → **⋮** menüsü → **Uygulamayı yükle**. Chrome çoğu zaman kendisi de "Yükle" önerir.
+
+Uygulamanın giriş ekranında ve Ayarlar'da **Telefona kur** düğmesi bu adımları gösterir.
+
+### App Store ve Google Play
+
+Mağazaya koymak isterseniz aynı kod **Capacitor** ile yerel uygulamaya sarılabilir. Bunun için gerekenler:
+
+- Apple Developer hesabı (yıllık 99 USD) ve iOS sürümünü derlemek için bir **Mac** (Xcode)
+- Google Play geliştirici hesabı (tek seferlik 25 USD)
+- Gerçek sunucu (Supabase): yalnızca cihazda veri tutan bir uygulamayı mağazalar genelde kabul etmez
+
+Önerilen sıra: önce PWA ile kullanmaya başlamak, sunucuya geçince mağaza sürümünü çıkarmak.
+
 ## Canlıya geçiş
 
 Müşteri, usta ve mimarın aynı veriyi görmesi için ortak bir sunucu gerekir. Önerilen yol:
@@ -136,5 +163,5 @@ Müşteri, usta ve mimarın aynı veriyi görmesi için ortak bir sunucu gerekir
 | `index.html` | Sayfa iskeleti |
 | `css/app.css` | Tasarım (açık/koyu tema, mobil uyum) |
 | `js/app.js` | Uygulamanın tamamı: veri modeli, roller, ekranlar, iş akışı |
-| `manifest.webmanifest`, `icon.svg` | Telefona kurulum |
+| `manifest.webmanifest`, `icon.svg`, `icons/` | Telefona kurulum: uygulama adı, simgeler (iPhone ve Android) |
 | `sw.js` | Çevrimdışı önbellek |
