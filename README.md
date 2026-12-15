@@ -85,6 +85,11 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 
 ### Genel
 - Türkçe arayüz, telefon öncelikli tasarım, açık ve koyu tema
+- Telefonda alt menü, her yerde simgeler, büyük dokunma alanları
+- Rol seçerek giriş (Müşteriyim / Ustayım / Mimarım) ve telefon tuş takımı gibi PIN girişi
+- Her görevde durum çizgisi: Başlanmadı → Yapılıyor → Onayda → Onaylandı
+- Aşamalar dikey çizelge olarak gösterilir: bitenler yeşil tikli, şu anki aşama vurgulu
+- Renkler her yerde aynı anlamı taşır: gri bekliyor, mavi yapılıyor, turuncu onayda, yeşil tamam, kırmızı gecikti
 - Telefona uygulama gibi kurulabilir (PWA): ana ekrana ekle, internet yokken de açılır
 
 ## Araştırmadan çıkan geliştirmeler

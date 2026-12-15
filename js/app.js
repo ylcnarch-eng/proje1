@@ -15,8 +15,6 @@ const ft = ts => new Date(ts).toLocaleString('tr-TR', { day: 'numeric', month: '
 const tl = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(+n || 0);
 const daysTo = s => Math.round((parse(s) - parse(today())) / 864e5);
 const pct = x => Math.round(x * 100);
-const ROLE = { admin: 'Mimar / Yönetici', client: 'Müşteri', worker: 'Usta' };
-const ST = { todo: 'Başlanmadı', doing: 'Devam ediyor', review: 'Onay bekliyor', done: 'Onaylandı' };
 const TEMPLATE = [['Yıkım ve hazırlık', 10], ['Sıhhi tesisat', 15], ['Elektrik', 15], ['Sıva ve alçı', 15], ['Seramik ve zemin', 20], ['Boya', 10], ['Doğrama ve montaj', 10], ['Teslim ve temizlik', 5]];
 
 /* ---------- örnek fotoğraflar (çizim) ---------- */
@@ -112,16 +110,56 @@ try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
 if (!db || db.v !== 1) db = seed();
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
-  catch (e) { toast('Kayıt alanı doldu: eski fotoğrafları silin ya da sunucu sürümüne geçin.'); }
+  catch (e) { setTimeout(() => toast('Kayıt alanı doldu: eski fotoğrafları silin ya da sunucu sürümüne geçin.')); }
 }
 save();
 let session = null;
 try { session = localStorage.getItem(SKEY); } catch (e) { }
 const ui = { view: '', pid: null, tab: 'genel', modal: null, pick: null, filter: 'aktif', draft: [] };
 
+ui.lr = null; ui.pin = '';
+
+/* ---------- simgeler ---------- */
+const IC = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
+  checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.7 3.5 5.7"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  chat: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M21 16l-5-5-9 8"/>',
+  bell: '<path d="M6 9a6 6 0 1 1 12 0c0 6 3 8 3 8H3s3-2 3-8M10 21h4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+  box: '<path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="M8 5.5l11 6.5-11 6.5z"/>',
+  send: '<path d="M4 12l16-8-5 16-3-6.5z"/>',
+  logout: '<path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 8l-4 4 4 4M6 12h10"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  file: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
+  tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.6 1.6 0 0 0 2.3 2.3l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.3-.6-.6-2.3z"/>',
+  building: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10.5 21v-3h3v3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  del: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM17 10l-4 4M13 10l4 4"/>'
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
+const logo = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#2350d8"/><path d="M8 24V12.5l8-5 8 5V24M8 24h16M13 24v-6h6v6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+
 /* ---------- yardımcılar ---------- */
 const me = () => db.users.find(u => u.id === session);
-const user = id => db.users.find(u => u.id === id) || { name: 'Silinmiş kişi' };
+const user = id => db.users.find(u => u.id === id) || { name: 'Silinmiş kişi', id: '' };
 const proj = id => db.projects.find(p => p.id === id);
 const phasesOf = pid => db.phases.filter(f => f.projectId === pid);
 const tasksOf = pid => db.tasks.filter(t => t.projectId === pid);
@@ -135,20 +173,31 @@ function projProg(pid) {
   const fs = phasesOf(pid); const tw = fs.reduce((a, f) => a + (+f.weight || 0), 0) || 1;
   return fs.reduce((a, f) => a + (+f.weight || 0) * phaseProg(f), 0) / tw;
 }
-function curPhase(pid) { return phasesOf(pid).find(f => phaseProg(f) < 1); }
-function notify(ids, text) { [].concat(ids).filter(Boolean).forEach(userId => db.notes.push({ id: uid(), userId, text, at: Date.now(), read: false })); }
+const curPhase = pid => phasesOf(pid).find(f => phaseProg(f) < 1);
+function notify(ids, text, kind = 'bell') { [].concat(ids).filter(Boolean).forEach(userId => db.notes.push({ id: uid(), userId, text, kind, at: Date.now(), read: false })); }
 function log(projectId, text) { db.logs.push({ id: uid(), projectId, text, at: Date.now() }); }
 const admins = () => db.users.filter(u => u.role === 'admin').map(u => u.id);
-let tt;
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
-function chip(t) {
-  if (late(t)) return `<span class="chip late">${daysTo(t.due) === -1 ? '1 gün' : -daysTo(t.due) + ' gün'} gecikti</span>`;
-  return `<span class="chip ${t.status}">${ST[t.status]}</span>`;
-}
-const bar = (p, c = '') => `<div class="bar ${c}"><i style="width:${pct(p)}%"></i></div>`;
+let tt = 0;
+function toast(m, err) { const t = $('#toast'); if (!t) return; t.classList.toggle('err', !!err); t.innerHTML = ic(err ? 'alert' : 'checkc') + '<span></span>'; t.lastChild.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+const initials = n => String(n).split(' ').filter(Boolean).slice(0, 2).map(s => s[0]).join('').toLocaleUpperCase('tr-TR');
+const hue = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const av = (u, c = '') => `<span class="av ${c}" style="--h:${hue(u.name)}" aria-hidden="true">${esc(initials(u.name))}</span>`;
+const person = (u, sub) => `<span class="person">${av(u)}<span><b>${esc(u.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></span>`;
+const ST = { todo: 'Başlanmadı', doing: 'Yapılıyor', review: 'Onayda', done: 'Onaylandı' };
+const chip = t => late(t) ? `<span class="chip late">Gecikti</span>` : `<span class="chip ${t.status}">${ST[t.status]}</span>`;
+const bar = (p, c = '') => `<div class="bar ${c}" role="img" aria-label="Yüzde ${pct(p)}"><i style="width:${pct(p)}%"></i></div>`;
 const opt = (v, l, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`;
 const dueTxt = s => { const d = daysTo(s); return d === 0 ? 'Bugün' : d === 1 ? 'Yarın' : d === -1 ? 'Dün' : d > 0 ? `${d} gün sonra` : `${-d} gün önce`; };
-const logo = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--blue)"/><path d="M8 24V12l8-5 8 5v12M8 24h16M13 24v-6h6v6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+function due(t) {
+  if (t.status === 'done') return `<span class="due">${ic('check')}${t.approvedAt ? ft(t.approvedAt) : 'Tamam'}</span>`;
+  const d = daysTo(t.due), c = late(t) ? 'late' : d <= 1 && t.status !== 'review' ? 'soon' : '';
+  return `<span class="due ${c}">${ic('clock')}${late(t) ? `${-d} gün gecikti` : `${dueTxt(t.due)} · ${fds(t.due)}`}</span>`;
+}
+function steps(t) {
+  const order = ['todo', 'doing', 'review', 'done'], i = order.indexOf(t.status);
+  return `<ol class="steps ${t.status}" aria-label="Durum: ${ST[t.status]}">${order.map((s, j) => `<li class="${j < i ? 'past' : j === i ? 'now' : ''}"><i></i><span>${ST[s]}</span></li>`).join('')}</ol>`;
+}
+const empty = (icon, text, extra = '') => `<div class="empty"><span class="ico grey">${ic(icon)}</span><p>${text}</p>${extra}</div>`;
 
 let bc = 0;
 function bldg(p) {
@@ -157,7 +206,7 @@ function bldg(p) {
   for (let f = 0; f < 8; f++) for (let i = 0; i < 5; i++) { if (f === 7 && i === 2) continue; win += `<rect x="${62 + i * 42}" y="${top + f * 40 + 9}" width="28" height="22"/>`; }
   for (let f = 1; f < 8; f++) fl += `<line x1="40" x2="280" y1="${top + f * 40}" y2="${top + f * 40}"/>`;
   const show = p > 0.02 && p < 0.99;
-  return `<svg class="bldg" viewBox="0 0 320 372" role="img" aria-label="Bina çizimi: proje yüzde ${pct(p)} tamamlandı">
+  return `<svg class="bldg" viewBox="0 0 320 372" role="img" aria-label="Bina çizimi: yüzde ${pct(p)} tamamlandı">
 <defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--glass2)"/><stop offset="1" style="stop-color:var(--glass1)"/></linearGradient>
 <clipPath id="${id}"><rect x="0" y="${fy}" width="320" height="${base - fy}"/></clipPath></defs>
 <g class="plan"><rect x="40" y="${top}" width="240" height="${h}"/>${fl}${win}<rect x="146" y="${base - 34}" width="28" height="34"/><line x1="28" x2="292" y1="${top - 10}" y2="${top - 10}"/></g>
@@ -167,35 +216,59 @@ ${show ? `<line class="lvl" x1="8" x2="312" y1="${fy}" y2="${fy}"/><text class="
 }
 
 /* ---------- giriş ---------- */
+const ROLES = [
+  ['client', 'Müşteriyim', 'Projemin ilerleyişini görmek istiyorum', 'home'],
+  ['worker', 'Ustayım', 'Görevlerimi görmek ve işi bildirmek istiyorum', 'tool'],
+  ['admin', 'Mimarım / ofisteyim', 'Projeleri yönetmek ve onay vermek istiyorum', 'building']];
 function vLogin() {
-  const groups = ['admin', 'client', 'worker'].map(r => `<h3>${ROLE[r]}</h3>` + db.users.filter(u => u.role === r).map(u =>
-    `<button type="button" class="pick" data-a="pick" data-id="${u.id}" aria-pressed="${ui.pick === u.id}"><span>${esc(u.name)}${u.trade ? ` <small>· ${esc(u.trade)}</small>` : ''}</span><small>PIN ${esc(u.pin)}</small></button>`).join('')).join('');
-  return `<div class="login">
+  let right;
+  if (!ui.lr) {
+    right = `<div><h2>Hoş geldiniz</h2><p class="mute" style="margin-top:6px">Başlamak için kim olduğunuzu seçin.</p></div>
+<div class="roles">${ROLES.map(([r, t, d, i]) => `<button class="role" data-a="lrole" data-id="${r}"><span class="ico">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span>${ic('next')}</button>`).join('')}</div>`;
+  } else if (!ui.pick) {
+    const ps = db.users.filter(u => u.role === ui.lr);
+    right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button><div><h2>Adınızı seçin</h2><p class="mute" style="margin-top:6px">${ROLES.find(r => r[0] === ui.lr)[1]}</p></div>
+<div class="people">${ps.map(u => `<button data-a="pick" data-id="${u.id}">${person(u, u.trade || (u.role === 'client' ? db.projects.filter(p => p.clientId === u.id).map(p => p.name).join(', ') : ''))}</button>`).join('') || '<p class="mute">Bu rolde kayıtlı kişi yok.</p>'}</div>`;
+  } else {
+    const u = user(ui.pick);
+    right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button>
+<div style="display:grid;justify-items:center;gap:10px;text-align:center">${av(u, 'l')}<h2>${esc(u.name)}</h2><p class="mute">4 haneli giriş kodunuzu girin</p></div>
+<div class="dots" id="dots" aria-live="polite" aria-label="${ui.pin.length} hane girildi">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="key" data-id="${n}">${n}</button>`).join('')}<span></span><button data-a="key" data-id="0">0</button><button class="ghost" data-a="key" data-id="del" aria-label="Sil">${ic('del')}</button></div>
+<p class="sample" style="text-align:center">Deneme hesabı · kod: ${esc(u.pin)}</p>`;
+  }
+  return `<div class="login${ui.lr ? ' step' : ''}">
 <section class="lhero"><div class="brand">${logo}<span>YLCN <b>Architecture</b></span></div>
 ${bldg(0.62)}
-<div><h1>Projeniz, her adımıyla.</h1><p>Müşteri ilerlemeyi izler, usta görevini görür ve bitirdiği işi bildirir, mimar onaylar.</p></div></section>
-<section class="lform"><h2>Giriş yap</h2><p class="mute">Adınızı seçin, size verilen 4 haneli kodu girin.</p>
-<form data-f="login" class="form"><div class="who-grid">${groups}</div>
-<label for="pin">Giriş kodu (PIN)</label><div class="pinbox"><input id="pin" name="pin" inputmode="numeric" maxlength="4" autocomplete="one-time-code" required placeholder="••••"><button class="pri">Giriş</button></div></form>
-<p class="sample">Bunlar örnek hesaplardır; PIN kodları deneme için yanlarında yazıyor.</p></section></div>`;
+<div><h1>Projeniz, adım adım gözünüzün önünde.</h1>
+<ul class="how"><li><span class="ico">${ic('camera')}</span>Usta işi bitirir, fotoğrafını çeker.</li><li><span class="ico">${ic('checkc')}</span>Mimar kontrol eder ve onaylar.</li><li><span class="ico">${ic('home')}</span>Müşteri ilerlemeyi anında görür.</li></ul></div></section>
+<section class="lform">${right}</section></div>`;
 }
 
-/* ---------- üst bar ---------- */
+/* ---------- gezinme ---------- */
 function navFor(u) {
-  if (u.role === 'admin') return [['panel', 'Panel'], ['projeler', 'Projeler'], ['onaylar', 'Onaylar (' + db.tasks.filter(t => t.status === 'review').length + ')'], ['kisiler', 'Kişiler'], ['ayarlar', 'Ayarlar']];
-  if (u.role === 'client') { const ps = db.projects.filter(p => p.clientId === u.id); return ps.length > 1 ? ps.map(p => ['proje:' + p.id, p.name]) : []; }
-  return [['gorevler', 'Görevlerim'], ['talep', 'Sorun / malzeme bildir']];
+  if (u.role === 'admin') {
+    const r = db.tasks.filter(t => t.status === 'review').length;
+    return [['panel', 'Panel', 'home', 0], ['projeler', 'Projeler', 'folder', 0], ['onaylar', 'Onaylar', 'checkc', r], ['kisiler', 'Kişiler', 'users', 0], ['ayarlar', 'Ayarlar', 'sliders', 0]].map(x => [...x, ui.view === x[0] || (x[0] === 'projeler' && ui.view === 'proje')]);
+  }
+  if (u.role === 'client') {
+    const pend = db.changes.filter(c => c.projectId === ui.pid && c.status === 'pending').length;
+    return [['genel', 'Genel', 'home', 0], ['foto', 'Fotoğraflar', 'image', 0], ['odeme', 'Ödemeler', 'wallet', 0], ['ekis', 'Ek işler', 'file', pend], ['mesaj', 'Mesajlar', 'chat', 0]].map(x => [...x, ui.tab === x[0]]);
+  }
+  const mine = db.tasks.filter(t => t.workerId === u.id);
+  return [['aktif', 'Yapılacak', 'tool', mine.filter(t => t.status === 'todo' || t.status === 'doing').length], ['onay', 'Onayda', 'clock', 0], ['bitti', 'Biten', 'checkc', 0], ['talep', 'Bildir', 'alert', 0]].map(x => [...x, ui.filter === x[0]]);
 }
 function vTop(u) {
   const unread = db.notes.filter(n => n.userId === u.id && !n.read).length;
-  const cur = ui.view === 'proje' && u.role === 'client' ? 'proje:' + ui.pid : ui.view;
+  const nav = navFor(u);
+  const btn = ([k, l, i, b, cur]) => `<button data-a="nav" data-id="${k}" aria-current="${!!cur}">${ic(i)}<span>${l}</span>${b ? `<i class="badge">${b}</i>` : ''}</button>`;
   return `<header class="top"><div class="wrap">
 <button class="brand" data-a="home" aria-label="Ana sayfa">${logo}<span>YLCN <b>Architecture</b></span></button>
-<span class="who">${esc(u.name)} · ${ROLE[u.role]}</span>
-<button class="bell" data-a="notes" aria-label="Bildirimler, ${unread} okunmamış"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg>${unread ? `<i>${unread}</i>` : ''}</button>
-<button class="sm" data-a="logout">Çıkış</button>
-${navFor(u).length ? `<nav class="tabs" aria-label="Bölümler">${navFor(u).map(([k, l]) => `<button data-a="go" data-id="${k}" aria-current="${cur === k}">${esc(l)}</button>`).join('')}</nav>` : ''}
-</div></header>`;
+<span class="me">${av(u, 's')}<span>${esc(u.name)}<small>${{ admin: 'Mimar', client: 'Müşteri', worker: 'Usta' + (u.trade ? ' · ' + u.trade : '') }[u.role]}</small></span></span>
+<button class="bell iconbtn" data-a="notes" aria-label="Bildirimler, ${unread} okunmamış">${ic('bell')}${unread ? `<i class="badge">${unread}</i>` : ''}</button>
+<button class="iconbtn" data-a="logout" aria-label="Çıkış yap" title="Çıkış">${ic('logout')}</button>
+</div><div class="wrap"><nav class="tnav" aria-label="Menü">${nav.map(btn).join('')}</nav></div></header>
+<nav class="bnav" aria-label="Menü">${nav.map(btn).join('')}</nav>`;
 }
 
 /* ---------- yönetici: panel ---------- */
@@ -204,245 +277,255 @@ function vPanel() {
   const lateT = db.tasks.filter(late);
   const soon = db.payments.filter(p => !p.paid && daysTo(p.due) <= 14);
   const open = db.issues.filter(i => !i.done);
-  return `<div class="wrap sec"><p class="mute">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>Bugün ${rev.length ? rev.length + ' iş onayınızı bekliyor' : 'onay bekleyen iş yok'}</h1></div>
-<div class="wrap sec"><div class="kpis">
-<div><b>${db.projects.length}</b><span>Aktif proje</span></div>
-<div><b class="${rev.length ? 'hot' : ''}">${rev.length}</b><span>Onay bekleyen iş</span></div>
-<div><b>${lateT.length}</b><span>Geciken görev</span></div>
-<div><b>${tl(soon.reduce((a, p) => a + p.amount, 0))}</b><span>14 gün içinde tahsilat</span></div></div></div>
-<div class="wrap sec grid">
-<section class="card"><div class="row between"><h2>Onay kuyruğu</h2><button class="sm" data-a="go" data-id="onaylar">Tümü</button></div>${vQueue(rev.slice(0, 4))}</section>
-<section class="card"><h2>Projeler</h2><div class="list">${db.projects.map(p => { const pr = projProg(p.id), c = curPhase(p.id); return `<button class="ghost plink" data-a="open" data-id="${p.id}"><span class="row between"><b>${esc(p.name)}</b><b>%${pct(pr)}</b></span>${bar(pr)}<span class="small mute">${esc(user(p.clientId).name)} · ${c ? 'Şu an: ' + esc(c.name) : 'Tamamlandı'} · Teslim ${fds(p.end)}</span></button>`; }).join('')}</div>
-<button class="pri" data-a="m" data-id="project" style="margin-top:12px">Yeni proje</button></section>
-</div>
-<div class="wrap sec grid">
-<section class="card"><h2>Geciken görevler</h2><div class="list">${lateT.length ? lateT.map(t => `<div class="task"><div class="row between"><b>${esc(t.title)}</b>${chip(t)}</div><span class="small mute">${esc(proj(t.projectId)?.name)} · ${esc(user(t.workerId).name)} · Termin ${fds(t.due)}</span></div>`).join('') : '<p class="mute">Geciken görev yok.</p>'}</div></section>
-<section class="card"><h2>Sorun ve malzeme talepleri</h2>${vIssues(open)}</section>
-</div>`;
+  const h = new Date().getHours(), hi = h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
+  return `<div class="wrap sec"><p class="mute">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${hi}</h1></div>
+<div class="wrap"><div class="kpis">
+<button class="kpi" data-a="nav" data-id="onaylar"><span class="ico amber">${ic('checkc')}</span><span><b>${rev.length}</b><span>Onay bekleyen iş</span></span></button>
+<button class="kpi" data-a="nav" data-id="projeler"><span class="ico">${ic('folder')}</span><span><b>${db.projects.length}</b><span>Aktif proje</span></span></button>
+<div class="kpi card"><span class="ico ${lateT.length ? 'red' : 'green'}">${ic('clock')}</span><span><b>${lateT.length}</b><span>Geciken görev</span></span></div>
+<div class="kpi card"><span class="ico green">${ic('wallet')}</span><span><b>${tl(soon.reduce((a, p) => a + p.amount, 0))}</b><span>14 gün içinde tahsilat</span></span></div>
+</div></div>
+<div class="wrap sec cols">
+<section><div class="head"><h2>Onayınızı bekleyenler</h2>${rev.length > 2 ? `<button class="sm" data-a="nav" data-id="onaylar">Tümü (${rev.length})</button>` : ''}</div>
+${rev.length ? `<div class="grid">${rev.slice(0, 2).map(aCard).join('')}</div>` : `<div class="card">${empty('checkc', 'Her şey onaylı. Usta bir işi bitirdiğinde burada görünecek.')}</div>`}</section>
+<div class="stack">
+<section class="card"><div class="head"><h2>Projeler</h2><button class="sm pri" data-a="m" data-id="project">${ic('plus')}Yeni</button></div><div class="list">${db.projects.map(p => { const pr = projProg(p.id), c = curPhase(p.id); return `<button class="ghost pcard" style="box-shadow:none;padding:14px 0;border-radius:0" data-a="open" data-id="${p.id}"><span class="row between"><b style="font-size:17px">${esc(p.name)}</b><b style="font-size:20px">%${pct(pr)}</b></span>${bar(pr)}<span class="small mute">${c ? esc(c.name) + ' aşamasında' : 'Tamamlandı'} · Teslim ${fds(p.end)}</span></button>`; }).join('')}</div></section>
+${lateT.length ? `<section class="card"><div class="head"><h2>Gecikenler</h2></div><div class="list">${lateT.map(t => `<div class="row between"><span>${person(user(t.workerId), t.title)}</span>${due(t)}</div>`).join('')}</div></section>` : ''}
+<section class="card"><div class="head"><h2>Ustalardan gelen talepler</h2></div>${vIssues(open)}</section>
+</div></div>`;
 }
-function vQueue(list) {
-  if (!list.length) return '<p class="empty">Onay bekleyen iş yok.</p>';
-  return `<div class="list">${list.map(t => `<div class="task"><div class="row between"><h3>${esc(t.title)}</h3><span class="chip review">Onay bekliyor</span></div>
-<div class="meta"><span>${esc(proj(t.projectId)?.name)}</span><span>${esc(user(t.workerId).name)}</span><span>Bitiş ${t.doneAt ? ft(t.doneAt) : ''}</span></div>
-${t.note ? `<p class="small">“${esc(t.note)}”</p>` : ''}
-${t.photos.length ? `<div class="thumbs">${t.photos.map((src, i) => `<button data-a="photo" data-id="${t.id}:${i}" aria-label="Fotoğrafı büyüt"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : '<p class="small mute">Fotoğraf eklenmemiş.</p>'}
-<div class="row"><button class="pri sm" data-a="approve" data-id="${t.id}">Onayla</button><button class="sm" data-a="m" data-id="reject:${t.id}">Düzeltme iste</button></div></div>`).join('')}</div>`;
+function aCard(t) {
+  const p = proj(t.projectId);
+  return `<article class="card acard">${t.photos.length ? `<button class="pic" data-a="photo" data-id="${t.id}:0" aria-label="Fotoğrafı büyüt"><img src="${esc(t.photos[0])}" alt="${esc(t.title)}">${t.photos.length > 1 ? `<i class="badge">+${t.photos.length - 1} fotoğraf</i>` : ''}</button>` : `<div class="nopic">${ic('image')}Fotoğraf eklenmemiş</div>`}
+<div class="body"><div class="row between"><span class="small mute">${esc(p?.name)}</span><span class="chip review">Onay bekliyor</span></div>
+<h3 style="font-size:19px">${esc(t.title)}</h3>${person(user(t.workerId), 'Bitirdi · ' + (t.doneAt ? ft(t.doneAt) : ''))}
+${t.note ? `<p class="note">${ic('chat')}<span>${esc(t.note)}</span></p>` : ''}
+<div class="acts"><button class="ok lg" data-a="approve" data-id="${t.id}">${ic('check')}Onayla</button><button class="lg" data-a="m" data-id="reject:${t.id}">${ic('undo')}Düzelttir</button></div></div></article>`;
 }
 function vIssues(list) {
-  if (!list.length) return '<p class="mute">Açık talep yok.</p>';
-  return `<div class="list">${list.map(i => `<div class="task"><div class="row between"><b>${esc(i.kind)}</b><span class="small mute">${ft(i.at)}</span></div><p>${esc(i.text)}</p><span class="small mute">${esc(user(i.userId).name)} · ${esc(proj(i.projectId)?.name)}</span><div class="row"><button class="sm" data-a="resolve" data-id="${i.id}">Çözüldü olarak işaretle</button></div></div>`).join('')}</div>`;
+  if (!list.length) return empty('box', 'Açık talep yok.');
+  return `<div class="list">${list.map(i => `<div class="feed"><span class="ico ${i.kind === 'Malzeme' ? '' : 'amber'}">${ic(i.kind === 'Malzeme' ? 'box' : 'alert')}</span><div style="display:grid;gap:6px"><p><b>${esc(i.kind)}:</b> ${esc(i.text)}</p><span class="small mute">${esc(user(i.userId).name)} · ${esc(proj(i.projectId)?.name)} · ${ft(i.at)}</span><div><button class="sm" data-a="resolve" data-id="${i.id}">${ic('check')}Halledildi</button></div></div></div>`).join('')}</div>`;
 }
-
 function vProjects() {
-  return `<div class="wrap sec row between"><h1>Projeler</h1><button class="pri" data-a="m" data-id="project">Yeni proje</button></div>
-<div class="wrap grid">${db.projects.map(p => { const pr = projProg(p.id); return `<article class="card" style="display:grid;gap:10px"><div class="row between"><h2>${esc(p.name)}</h2><b style="font-size:28px">%${pct(pr)}</b></div>${bar(pr)}
-<p class="mute small">${esc(p.address)} · ${esc(user(p.clientId).name)}<br>${fd(p.start)} – ${fd(p.end)} · Bütçe ${tl(p.budget)}</p><div class="row"><button class="pri sm" data-a="open" data-id="${p.id}">Aç</button><button class="sm" data-a="m" data-id="project:${p.id}">Düzenle</button></div></article>`; }).join('') || '<p class="empty">Henüz proje yok.</p>'}</div>`;
+  return `<div class="wrap sec"><div class="head"><h1>Projeler</h1><button class="pri" data-a="m" data-id="project">${ic('plus')}Yeni proje</button></div></div>
+<div class="wrap grid">${db.projects.map(p => { const pr = projProg(p.id), c = curPhase(p.id); return `<button class="card pcard" data-a="open" data-id="${p.id}"><span class="row between"><span><h2>${esc(p.name)}</h2><span class="small mute">${esc(p.address)}</span></span><span class="pc">%${pct(pr)}</span></span>${bar(pr)}
+<span class="row between">${person(user(p.clientId), 'Müşteri')}<span class="chip doing">${c ? esc(c.name) : 'Bitti'}</span></span>
+<span class="row small mute" style="gap:16px"><span class="due">${ic('cal')}Teslim ${fd(p.end)}</span><span class="due">${ic('wallet')}${tl(p.budget)}</span></span></button>`; }).join('') || `<div class="card">${empty('folder', 'Henüz proje yok.')}</div>`}</div>`;
 }
 
 /* ---------- proje (yönetici + müşteri) ---------- */
 function vProject(u) {
-  const p = proj(ui.pid); if (!p) return '<div class="wrap sec"><p class="empty">Proje bulunamadı.</p></div>';
+  const p = proj(ui.pid); if (!p) return `<div class="wrap sec">${empty('folder', 'Proje bulunamadı.')}</div>`;
   const pr = projProg(p.id), c = curPhase(p.id), left = daysTo(p.end);
   const isA = u.role === 'admin';
-  const tabs = [['genel', 'Genel'], ...(isA ? [['gorevler', 'Görevler']] : []), ['foto', 'Fotoğraflar'], ['odeme', 'Ödemeler'], ['ekis', 'Ek işler'], ['mesaj', 'Mesajlar']];
-  if (!tabs.some(t => t[0] === ui.tab)) ui.tab = 'genel';
+  const tabs = isA ? [['genel', 'Genel', 'home'], ['gorevler', 'Görevler', 'tool'], ['foto', 'Fotoğraflar', 'image'], ['odeme', 'Ödemeler', 'wallet'], ['ekis', 'Ek işler', 'file'], ['mesaj', 'Mesajlar', 'chat']] : [];
+  if (!['genel', 'gorevler', 'foto', 'odeme', 'ekis', 'mesaj'].includes(ui.tab) || (!isA && ui.tab === 'gorevler')) ui.tab = 'genel';
+  const mine = !isA ? db.projects.filter(x => x.clientId === u.id) : [];
   const body = { genel: vGenel, gorevler: vTasksAdmin, foto: vPhotos, odeme: vPay, ekis: vChanges, mesaj: vChat }[ui.tab](p, u);
   return `<section class="hero"><div class="wrap"><div>
+${mine.length > 1 ? `<label class="vh" for="psel">Proje seç</label><select id="psel" data-a="psel">${mine.map(x => opt(x.id, x.name, p.id)).join('')}</select>` : ''}
+${isA ? `<button class="sm ghost" style="color:inherit;margin:-6px 0 8px -10px" data-a="nav" data-id="projeler">${ic('back')}Projeler</button>` : ''}
 <p class="mute">${esc(p.address)}${isA ? ' · ' + esc(user(p.clientId).name) : ''}</p><h1>${esc(p.name)}</h1>
-<p class="big" style="margin-top:18px">%${pct(pr)}<small> tamamlandı</small></p>
-<div class="facts"><div><b>${c ? esc(c.name) : 'Bitti'}</b><span>Şu anki aşama</span></div><div><b>${fds(p.end)}</b><span>Planlanan teslim</span></div><div><b>${left >= 0 ? left + ' gün' : -left + ' gün geçti'}</b><span>Teslime kalan</span></div></div></div>
+<p class="big">%${pct(pr)}</p><p class="bigl">tamamlandı</p>
+<div class="facts"><div><b>${c ? esc(c.name) : 'Bitti'}</b><span>Şu anki aşama</span></div><div><b>${fds(p.end)}</b><span>Teslim tarihi</span></div><div><b>${left >= 0 ? left + ' gün' : -left + ' gün geçti'}</b><span>Teslime kalan</span></div></div></div>
 ${bldg(pr)}</div></section>
-<div class="wrap"><nav class="tabs" aria-label="Proje bölümleri" style="border-bottom:1px solid var(--line)">${tabs.map(([k, l]) => `<button data-a="tab" data-id="${k}" aria-current="${ui.tab === k}">${l}</button>`).join('')}</nav></div>
+${isA ? `<div class="wrap"><nav class="tabs" aria-label="Proje bölümleri">${tabs.map(([k, l, i]) => `<button data-a="tab" data-id="${k}" aria-current="${ui.tab === k}">${ic(i)}${l}${k === 'gorevler' && tasksOf(p.id).some(t => t.status === 'review') ? `<i class="badge">${tasksOf(p.id).filter(t => t.status === 'review').length}</i>` : ''}</button>`).join('')}</nav></div>` : ''}
 <div class="wrap sec">${body}</div>`;
 }
 function vGenel(p, u) {
   const fs = phasesOf(p.id), c = curPhase(p.id);
-  const lg = db.logs.filter(l => l.projectId === p.id).sort((a, b) => b.at - a.at).slice(0, 8);
+  const lg = db.logs.filter(l => l.projectId === p.id).sort((a, b) => b.at - a.at).slice(0, 6);
   const nextPay = db.payments.filter(x => x.projectId === p.id && !x.paid).sort((a, b) => a.due.localeCompare(b.due))[0];
   const pend = db.changes.filter(x => x.projectId === p.id && x.status === 'pending');
-  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))">
-<section class="card"><div class="row between"><h2>Aşamalar</h2>${u.role === 'admin' ? '<button class="sm" data-a="m" data-id="phase">Aşama ekle</button>' : ''}</div>
-<div class="list" style="margin-top:8px">${fs.map(f => `<div class="phase${f === c ? ' cur' : ''}"><div><b>${esc(f.name)}</b><br><span class="small mute">${fds(f.start)} – ${fds(f.end)}</span></div>${bar(phaseProg(f))}<span class="pct">%${pct(phaseProg(f))}</span></div>`).join('') || '<p class="mute">Aşama eklenmemiş.</p>'}</div></section>
-<div style="display:grid;gap:16px;align-content:start">
-${pend.length && u.role === 'client' ? `<section class="card" style="border-color:var(--blue)"><h3>Onayınızı bekleyen ${pend.length} ek iş var</h3><p class="small mute" style="margin:6px 0 10px">Fiyat ve süre etkisini görüp kabul edebilirsiniz.</p><button class="pri sm" data-a="tab" data-id="ekis">İncele</button></section>` : ''}
-${nextPay ? `<section class="card"><h3>Sıradaki ödeme</h3><p style="font-size:28px;font-weight:800;margin-top:6px">${tl(nextPay.amount)}</p><p class="small mute">${esc(nextPay.title)} · ${fd(nextPay.due)} (${dueTxt(nextPay.due)})</p></section>` : ''}
-<section class="card"><h2>Son gelişmeler</h2><div class="list" style="margin-top:8px">${lg.map(l => `<div class="act"><div><p>${esc(l.text)}</p><span class="small mute">${ft(l.at)}</span></div></div>`).join('') || '<p class="mute">Henüz hareket yok.</p>'}</div></section>
+  const pics = tasksOf(p.id).filter(t => t.status === 'done' && t.photos.length).sort((a, b) => (b.approvedAt || 0) - (a.approvedAt || 0)).slice(0, 4);
+  const isA = u.role === 'admin';
+  return `<div class="cols">
+<section class="card"><div class="head"><h2>Aşamalar</h2>${isA ? `<button class="sm" data-a="m" data-id="phase">${ic('plus')}Aşama</button>` : ''}</div>
+<ol class="vsteps">${fs.map((f, i) => { const pp = phaseProg(f), st = pp >= 1 ? 'done' : f === c ? 'now' : 'next'; return `<li class="${st}"><span class="dot">${st === 'done' ? ic('check') : i + 1}</span><div class="txt"><b>${esc(f.name)}</b><span class="small mute">${fds(f.start)} – ${fds(f.end)}${st === 'now' ? ' · şu an burada' : ''}</span>${st === 'now' ? bar(pp) : ''}</div><em>${st === 'done' ? 'Bitti' : '%' + pct(pp)}</em></li>`; }).join('') || '<li>Aşama eklenmemiş.</li>'}</ol></section>
+<div class="stack">
+${pend.length && !isA ? `<section class="card" style="border:2px solid var(--amber)"><div class="feed"><span class="ico amber">${ic('file')}</span><div style="display:grid;gap:10px"><h3>Onayınızı bekleyen ${pend.length} ek iş var</h3><p class="small mute">Fiyatını ve süreye etkisini görüp karar verin.</p><div><button class="pri" data-a="nav" data-id="ekis">İncele</button></div></div></div></section>` : ''}
+${pics.length ? `<section class="card"><div class="head"><h2>Son fotoğraflar</h2><button class="sm ghost" data-a="${isA ? 'tab' : 'nav'}" data-id="foto">Tümü ${ic('next')}</button></div><div class="strip">${pics.map(t => `<button data-a="photo" data-id="${t.id}:0" aria-label="${esc(t.title)}"><img src="${esc(t.photos[0])}" alt="${esc(t.title)}"></button>`).join('')}</div></section>` : ''}
+${nextPay ? `<section class="card"><div class="feed"><span class="ico green">${ic('wallet')}</span><div><p class="small mute">Sıradaki ödeme · ${dueTxt(nextPay.due)}</p><p style="font-size:26px;font-weight:800">${tl(nextPay.amount)}</p><p class="small mute">${esc(nextPay.title)} · ${fd(nextPay.due)}</p></div></div></section>` : ''}
+<section class="card"><div class="head"><h2>Son gelişmeler</h2></div><div class="list">${lg.map(l => `<div class="feed"><span class="ico">${ic(/onayl|tamamland/.test(l.text) ? 'check' : /ödeme/.test(l.text) ? 'wallet' : 'tool')}</span><div><p>${esc(l.text)}</p><span class="small mute">${ft(l.at)}</span></div></div>`).join('') || '<p class="mute">Henüz hareket yok.</p>'}</div></section>
 </div></div>`;
 }
 function vTasksAdmin(p) {
   const fs = phasesOf(p.id);
-  return `<div class="row between" style="margin-bottom:16px"><h2>Görevler</h2><div class="row"><button class="sm" data-a="m" data-id="phase">Aşama ekle</button><button class="pri sm" data-a="m" data-id="task">Görev ekle</button></div></div>
-<div style="display:grid;gap:16px">${fs.map(f => { const ts = db.tasks.filter(t => t.phaseId === f.id); return `<section class="card"><div class="row between"><h3>${esc(f.name)} <span class="mute small">· ağırlık %${f.weight}</span></h3><div class="row"><b>%${pct(phaseProg(f))}</b><button class="sm ghost" data-a="m" data-id="phase:${f.id}">Düzenle</button></div></div>
-<div class="list" style="margin-top:6px">${ts.map(t => `<div class="task"><div class="row between"><b>${esc(t.title)}</b>${chip(t)}</div><div class="meta"><span>${esc(user(t.workerId).name)}</span><span>Termin ${fds(t.due)}</span>${t.checklist.length ? `<span>${t.checklist.filter(x => x.d).length}/${t.checklist.length} adım</span>` : ''}${t.photos.length ? `<span>${t.photos.length} fotoğraf</span>` : ''}</div>
-<div class="row">${t.status === 'review' ? `<button class="pri sm" data-a="approve" data-id="${t.id}">Onayla</button><button class="sm" data-a="m" data-id="reject:${t.id}">Düzeltme iste</button>` : ''}<button class="sm" data-a="m" data-id="task:${t.id}">Düzenle</button>${t.status === 'done' ? `<button class="sm ghost" data-a="reopen" data-id="${t.id}">Onayı geri al</button>` : ''}</div></div>`).join('') || '<p class="mute small">Bu aşamada görev yok.</p>'}</div></section>`; }).join('')}</div>`;
+  if (!fs.length) return `<div class="card">${empty('tool', 'Önce bir aşama ekleyin.', `<button class="pri" data-a="m" data-id="phase">${ic('plus')}Aşama ekle</button>`)}</div>`;
+  return `<div class="head"><h2>Görevler</h2><button class="sm" data-a="m" data-id="phase">${ic('plus')}Aşama ekle</button></div>
+<div class="stack">${fs.map(f => { const ts = db.tasks.filter(t => t.phaseId === f.id); return `<section class="card"><div class="head"><div><h3>${esc(f.name)}</h3><span class="small mute">%${pct(phaseProg(f))} tamam · projedeki payı %${f.weight}</span></div><div class="row"><button class="sm ghost" data-a="m" data-id="phase:${f.id}" aria-label="Aşamayı düzenle">${ic('edit')}</button><button class="sm pri" data-a="m" data-id="task::${f.id}">${ic('plus')}Görev</button></div></div>
+<div class="list">${ts.map(t => `<div style="display:grid;gap:10px"><div class="row between"><b style="font-size:16px">${esc(t.title)}</b>${chip(t)}</div><div class="row between">${person(user(t.workerId), user(t.workerId).trade)}${due(t)}</div>
+<div class="row">${t.status === 'review' ? `<button class="ok sm" data-a="approve" data-id="${t.id}">${ic('check')}Onayla</button><button class="sm" data-a="m" data-id="reject:${t.id}">${ic('undo')}Düzelttir</button>` : ''}${t.photos.length ? `<button class="sm ghost" data-a="photo" data-id="${t.id}:0">${ic('image')}${t.photos.length}</button>` : ''}<button class="sm ghost" data-a="m" data-id="task:${t.id}">${ic('edit')}Düzenle</button>${t.status === 'done' ? `<button class="sm ghost" data-a="reopen" data-id="${t.id}">${ic('undo')}Onayı geri al</button>` : ''}</div></div>`).join('') || '<p class="mute small">Bu aşamada görev yok.</p>'}</div></section>`; }).join('')}</div>`;
 }
 function vPhotos(p, u) {
   const ts = tasksOf(p.id).filter(t => t.photos.length && (u.role === 'admin' || t.status === 'done')).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  if (!ts.length) return '<p class="empty">Henüz fotoğraf yok. Ustalar işi bitirirken fotoğraf ekledikçe burada görünecek.</p>';
-  return `<h2 style="margin-bottom:14px">Şantiye günlüğü</h2><div class="photos">${ts.flatMap(t => t.photos.map((src, i) => `<figure><button data-a="photo" data-id="${t.id}:${i}" aria-label="${esc(t.title)} fotoğrafını büyüt"><img src="${esc(src)}" alt="${esc(t.title)}" loading="lazy"></button><figcaption><b>${esc(t.title)}</b><br><span class="mute">${t.doneAt ? ft(t.doneAt) : ''}${t.status !== 'done' ? ' · onay bekliyor' : ''}</span></figcaption></figure>`)).join('')}</div>`;
+  if (!ts.length) return `<div class="card">${empty('image', 'Henüz fotoğraf yok. Ustalar işi bitirdikçe burada görünecek.')}</div>`;
+  return `<div class="head"><h2>Şantiye fotoğrafları</h2><span class="mute small">${ts.reduce((a, t) => a + t.photos.length, 0)} fotoğraf</span></div><div class="photos">${ts.flatMap(t => t.photos.map((src, i) => `<figure><button data-a="photo" data-id="${t.id}:${i}" aria-label="${esc(t.title)} fotoğrafını büyüt"><img src="${esc(src)}" alt="${esc(t.title)}" loading="lazy"></button><figcaption><b>${esc(t.title)}</b><span class="mute">${t.doneAt ? ft(t.doneAt) : ''}${t.status !== 'done' ? ' · onay bekliyor' : ''}</span></figcaption></figure>`)).join('')}</div>`;
 }
 function vPay(p, u) {
   const ps = db.payments.filter(x => x.projectId === p.id).sort((a, b) => a.due.localeCompare(b.due));
   const tot = ps.reduce((a, x) => a + x.amount, 0), paid = ps.filter(x => x.paid).reduce((a, x) => a + x.amount, 0);
   const extra = db.changes.filter(x => x.projectId === p.id && x.status === 'approved').reduce((a, x) => a + (+x.cost || 0), 0);
-  return `<div class="kpis" style="margin-bottom:20px"><div><b>${tl(tot)}</b><span>Sözleşme ödeme planı</span></div><div><b class="hot">${tl(paid)}</b><span>Ödenen</span></div><div><b>${tl(tot - paid)}</b><span>Kalan</span></div><div><b>${tl(extra)}</b><span>Onaylı ek işler</span></div></div>
-${bar(tot ? paid / tot : 0)}
-<section class="card" style="margin-top:20px"><div class="row between"><h2>Ödeme planı</h2>${u.role === 'admin' ? '<button class="pri sm" data-a="m" data-id="pay">Ödeme ekle</button>' : ''}</div>
-<div class="list" style="margin-top:8px">${ps.map(x => `<div class="money"><div><b>${esc(x.title)}</b><br><span class="small mute">${fd(x.due)}${x.paid ? '' : ' · ' + dueTxt(x.due)}</span></div><span class="amt">${tl(x.amount)}</span>
-<div class="row">${x.paid ? '<span class="chip done">Ödendi</span>' : daysTo(x.due) < 0 ? '<span class="chip late">Vadesi geçti</span>' : '<span class="chip todo">Bekliyor</span>'}${u.role === 'admin' ? `<button class="sm" data-a="paid" data-id="${x.id}">${x.paid ? 'Geri al' : 'Ödendi'}</button>` : ''}</div></div>`).join('') || '<p class="mute">Ödeme planı girilmemiş.</p>'}</div></section>`;
+  return `<div class="cols"><section class="card"><div class="head"><h2>Ödeme planı</h2>${u.role === 'admin' ? `<button class="pri sm" data-a="m" data-id="pay">${ic('plus')}Ödeme</button>` : ''}</div>
+<div class="list">${ps.map(x => { const st = x.paid ? ['green', 'check', 'Ödendi', 'done'] : daysTo(x.due) < 0 ? ['red', 'alert', 'Vadesi geçti', 'late'] : ['grey', 'clock', dueTxt(x.due), 'todo']; return `<div class="prow"><span class="ico ${st[0]}">${ic(st[1])}</span><div><b>${esc(x.title)}</b><br><span class="small mute">${fd(x.due)}</span></div><div class="amt">${tl(x.amount)}<span class="chip ${st[3]}">${st[2]}</span>${u.role === 'admin' ? `<button class="sm ghost" data-a="paid" data-id="${x.id}">${x.paid ? 'Geri al' : 'Ödendi işaretle'}</button>` : ''}</div></div>`; }).join('') || '<p class="mute">Ödeme planı girilmemiş.</p>'}</div></section>
+<section class="card"><h2 style="margin-bottom:16px">Özet</h2><div class="paysum"><div><b style="color:var(--green)">${tl(paid)}</b><span>Ödenen</span></div><div><b>${tl(tot - paid)}</b><span>Kalan</span></div><div><b>${tl(tot)}</b><span>Toplam</span></div></div>${bar(tot ? paid / tot : 0, 'green')}<p class="small mute" style="margin-top:10px">Ödemelerin %${pct(tot ? paid / tot : 0)}'i tamamlandı.</p>${extra ? `<p class="small" style="margin-top:14px">Onaylanan ek işler: <b>${tl(extra)}</b></p>` : ''}</section></div>`;
 }
 function vChanges(p, u) {
-  const cs = db.changes.filter(x => x.projectId === p.id).sort((a, b) => b.at - a.at);
-  const lbl = { pending: ['review', 'Müşteri onayı bekliyor'], approved: ['done', 'Onaylandı'], declined: ['late', 'Reddedildi'] };
-  return `<div class="row between" style="margin-bottom:14px"><div><h2>Ek işler ve değişiklikler</h2><p class="mute small">Sözleşme dışı her iş, fiyatı ve süreye etkisiyle yazılı olarak onaylanır.</p></div>${u.role === 'admin' ? '<button class="pri sm" data-a="m" data-id="change">Ek iş teklifi</button>' : ''}</div>
-<div class="grid">${cs.map(x => `<article class="card task"><div class="row between"><h3>${esc(x.title)}</h3><span class="chip ${lbl[x.status][0]}">${lbl[x.status][1]}</span></div><p>${esc(x.desc)}</p>
-<div class="row" style="gap:24px"><div><b style="font-size:22px">${tl(x.cost)}</b><br><span class="small mute">Ek maliyet</span></div><div><b style="font-size:22px">+${esc(x.days)} gün</b><br><span class="small mute">Süreye etkisi</span></div></div>
-${x.status === 'pending' && u.role === 'client' ? `<div class="row"><button class="pri" data-a="chg" data-id="${x.id}:approved">Onaylıyorum</button><button data-a="chg" data-id="${x.id}:declined">İstemiyorum</button></div>` : ''}</article>`).join('') || '<p class="empty">Ek iş yok.</p>'}</div>`;
+  const cs = db.changes.filter(x => x.projectId === p.id).sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || b.at - a.at);
+  const lbl = { pending: ['review', 'Karar bekleniyor'], approved: ['done', 'Onaylandı'], declined: ['late', 'İstenmedi'] };
+  return `<div class="head"><div><h2>Ek işler</h2><p class="mute small" style="margin-top:4px">Sözleşme dışı her iş, fiyatı ve süreye etkisiyle onayınıza sunulur.</p></div>${u.role === 'admin' ? `<button class="pri" data-a="m" data-id="change">${ic('plus')}Ek iş teklifi</button>` : ''}</div>
+<div class="grid">${cs.map(x => `<article class="card" style="display:grid;gap:14px${x.status === 'pending' ? ';border:2px solid var(--amber)' : ''}"><div class="row between"><span class="chip ${lbl[x.status][0]}">${lbl[x.status][1]}</span><span class="small mute">${ft(x.at)}</span></div><h3 style="font-size:19px">${esc(x.title)}</h3>${x.desc ? `<p class="mute">${esc(x.desc)}</p>` : ''}
+<div class="paysum" style="grid-template-columns:1fr 1fr;margin:0"><div><b>${tl(x.cost)}</b><span>Ek maliyet</span></div><div><b>+${esc(x.days)} gün</b><span>Süreye etkisi</span></div></div>
+${x.status === 'pending' && u.role === 'client' ? `<div class="acts" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="ok lg" data-a="chg" data-id="${x.id}:approved">${ic('check')}Onaylıyorum</button><button class="lg" data-a="chg" data-id="${x.id}:declined">${ic('x')}İstemiyorum</button></div>` : ''}</article>`).join('') || `<div class="card">${empty('file', 'Ek iş yok.')}</div>`}</div>`;
 }
 function vChat(p, u) {
   const ms = db.messages.filter(m => m.projectId === p.id).sort((a, b) => a.at - b.at);
-  return `<section class="card" style="display:grid;gap:14px"><h2>Mesajlar</h2><p class="small mute">Müşteri ile mimarlık ofisi arasındaki yazışma. Kararlar burada kayıt altında kalır.</p>
-<div class="chat" id="chat">${ms.map(m => `<div class="msg${m.userId === u.id ? ' mine' : ''}">${esc(m.text)}<small>${esc(user(m.userId).name)} · ${ft(m.at)}</small></div>`).join('') || '<p class="mute">Henüz mesaj yok.</p>'}</div>
-<form data-f="msg" class="row" style="flex-wrap:nowrap"><label for="msgtext" style="position:absolute;left:-9999px">Mesaj</label><input id="msgtext" name="text" placeholder="Mesajınızı yazın" required autocomplete="off"><button class="pri">Gönder</button></form></section>`;
+  return `<section class="card" style="display:grid;gap:14px;max-width:820px"><div><h2>Mesajlar</h2><p class="small mute" style="margin-top:4px">${u.role === 'client' ? 'Mimarınızla yazışın. Konuşulanlar burada kayıtlı kalır.' : esc(user(p.clientId).name) + ' ile yazışma'}</p></div>
+<div class="chat" id="chat">${ms.map(m => { const w = user(m.userId); return `<div class="msg${m.userId === u.id ? ' mine' : ''}">${av(w, 's')}<div class="b">${esc(m.text)}<small>${m.userId === u.id ? '' : esc(w.name) + ' · '}${ft(m.at)}</small></div></div>`; }).join('') || empty('chat', 'Henüz mesaj yok. İlk mesajı siz yazın.')}</div>
+<form data-f="msg" class="composer"><label for="msgtext" class="vh">Mesaj</label><input id="msgtext" name="text" placeholder="Mesajınızı yazın…" required autocomplete="off"><button class="pri iconbtn" aria-label="Gönder">${ic('send')}</button></form></section>`;
 }
 
 /* ---------- onaylar, kişiler, ayarlar ---------- */
 function vApprovals() {
   const rev = db.tasks.filter(t => t.status === 'review').sort((a, b) => (a.doneAt || 0) - (b.doneAt || 0));
-  return `<div class="wrap sec"><h1>Onay bekleyen işler</h1><p class="mute" style="margin-top:8px">Usta işi bitirdi diye bildirdi. Fotoğraf ve notu kontrol edin: onaylarsanız ilerleme müşteriye yansır, düzeltme isterseniz görev ustaya geri döner.</p></div>
-<div class="wrap"><section class="card">${vQueue(rev)}</section></div>`;
+  return `<div class="wrap sec"><h1>Onaylar</h1><p class="mute" style="margin-top:8px;max-width:60ch">Ustalar bu işleri bitirdiğini bildirdi. Fotoğrafa bakın: <b>Onayla</b> derseniz ilerleme müşteriye yansır, <b>Düzelttir</b> derseniz iş notunuzla ustaya geri döner.</p></div>
+<div class="wrap">${rev.length ? `<div class="grid">${rev.map(aCard).join('')}</div>` : `<div class="card">${empty('checkc', 'Onay bekleyen iş yok.')}</div>`}</div>`;
 }
 function vPeople() {
-  const grp = r => db.users.filter(u => u.role === r).map(u => {
-    const n = r === 'worker' ? db.tasks.filter(t => t.workerId === u.id && t.status !== 'done').length : r === 'client' ? db.projects.filter(p => p.clientId === u.id).length : 0;
+  const grp = (r, title, icon) => `<section class="card"><div class="head"><h2>${title}</h2><span class="ico ${r === 'worker' ? 'amber' : r === 'client' ? '' : 'grey'}">${ic(icon)}</span></div><div class="list">${db.users.filter(u => u.role === r).map(u => {
+    const n = r === 'worker' ? db.tasks.filter(t => t.workerId === u.id && t.status !== 'done').length + ' açık görev' : r === 'client' ? db.projects.filter(p => p.clientId === u.id).map(p => p.name).join(', ') || 'Proje yok' : 'Ofis';
     const msg = encodeURIComponent(`Merhaba ${u.name}, YLCN Architecture uygulamasına adınızı seçip ${u.pin} kodu ile giriş yapabilirsiniz.`);
-    return `<div class="row between"><div><b>${esc(u.name)}</b>${u.trade ? ` <span class="mute">· ${esc(u.trade)}</span>` : ''}<br><span class="small mute">${u.phone ? esc(u.phone) + ' · ' : ''}PIN ${esc(u.pin)}${r === 'worker' ? ' · ' + n + ' açık görev' : r === 'client' ? ' · ' + n + ' proje' : ''}</span></div>
-<div class="row"><a class="btn sm" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">WhatsApp ile davet</a>${r !== 'admin' ? `<button class="sm ghost danger" data-a="m" data-id="deluser:${u.id}">Kaldır</button>` : ''}</div></div>`;
-  }).join('') || '<p class="mute">Kimse yok.</p>';
-  return `<div class="wrap sec row between"><h1>Kişiler</h1><button class="pri" data-a="m" data-id="person">Kişi ekle</button></div>
-<div class="wrap grid"><section class="card"><h2>Müşteriler</h2><div class="list" style="margin-top:8px">${grp('client')}</div></section><section class="card"><h2>Ustalar</h2><div class="list" style="margin-top:8px">${grp('worker')}</div></section><section class="card"><h2>Ofis</h2><div class="list" style="margin-top:8px">${grp('admin')}</div></section></div>`;
+    return `<div style="display:grid;gap:10px">${person(u, (u.trade ? u.trade + ' · ' : '') + n)}<div class="row"><span class="chip">Kod ${esc(u.pin)}</span><a class="btn sm" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${ic('wa')}Davet et</a>${r !== 'admin' ? `<button class="sm ghost danger" data-a="m" data-id="deluser:${u.id}" aria-label="${esc(u.name)} kaldır">${ic('trash')}</button>` : ''}</div></div>`;
+  }).join('') || '<p class="mute">Kimse yok.</p>'}</div></section>`;
+  return `<div class="wrap sec"><div class="head"><h1>Kişiler</h1><button class="pri" data-a="m" data-id="person">${ic('plus')}Kişi ekle</button></div></div>
+<div class="wrap grid">${grp('client', 'Müşteriler', 'home')}${grp('worker', 'Ustalar', 'tool')}${grp('admin', 'Ofis', 'building')}</div>`;
 }
 function vSettings() {
   return `<div class="wrap sec"><h1>Ayarlar</h1></div><div class="wrap grid">
-<section class="card form"><h2>Onay akışı</h2><label class="check"><input type="checkbox" id="appr" data-a="appr" ${db.settings.approval ? 'checked' : ''}> Ustanın bitirdiği iş, mimar onayından sonra ilerlemeye yansısın</label><p class="small mute">Kapalıysa usta “Bitirdim” dediği anda iş onaylanmış sayılır ve müşteri ilerlemeyi hemen görür.</p></section>
-<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu tarayıcıda saklanır.</p><div class="row"><button data-a="copy">Verileri panoya kopyala</button><button class="danger" data-a="m" data-id="reset">Örnek verilere dön</button></div></section></div>`;
+<section class="card form"><h2>Onay akışı</h2><label class="switch" for="appr"><span>Usta işi bitirince önce mimar onaylasın</span><input type="checkbox" id="appr" data-a="appr" ${db.settings.approval ? 'checked' : ''}></label><p class="small mute">Kapatırsanız usta “Bitirdim” dediği anda iş tamamlanmış sayılır ve müşteri hemen görür.</p></section>
+<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`;
 }
 
 /* ---------- usta ---------- */
 function vWorker(u) {
-  const mine = db.tasks.filter(t => t.workerId === u.id);
-  const f = ui.filter;
-  const list = mine.filter(t => f === 'aktif' ? (t.status === 'todo' || t.status === 'doing') : f === 'onay' ? t.status === 'review' : t.status === 'done')
-    .sort((a, b) => a.due.localeCompare(b.due));
+  const mine = db.tasks.filter(t => t.workerId === u.id), f = ui.filter;
+  const list = mine.filter(t => f === 'aktif' ? (t.status === 'todo' || t.status === 'doing') : f === 'onay' ? t.status === 'review' : t.status === 'done').sort((a, b) => f === 'bitti' ? (b.approvedAt || 0) - (a.approvedAt || 0) : a.due.localeCompare(b.due));
   const act = mine.filter(t => t.status === 'todo' || t.status === 'doing');
   const groups = f === 'aktif' ? [['Geciken', list.filter(late)], ['Bugün ve yarın', list.filter(t => !late(t) && daysTo(t.due) <= 1)], ['Bu hafta', list.filter(t => daysTo(t.due) > 1 && daysTo(t.due) <= 7)], ['Daha sonra', list.filter(t => daysTo(t.due) > 7)]] : [['', list]];
-  return `<div class="wrap sec"><p class="mute">${esc(u.trade || '')}</p><h1>Merhaba ${esc(u.name.split(' ')[0])}, ${act.length} açık işin var</h1>
-<div class="kpis" style="margin-top:20px"><div><b class="${mine.filter(late).length ? '' : ''}">${mine.filter(late).length}</b><span>Geciken</span></div><div><b>${act.filter(t => daysTo(t.due) <= 7).length}</b><span>Bu hafta</span></div><div><b>${mine.filter(t => t.status === 'review').length}</b><span>Onay bekleyen</span></div><div><b class="hot">${mine.filter(t => t.status === 'done').length}</b><span>Onaylanan</span></div></div></div>
-<div class="wrap"><nav class="tabs" style="border-bottom:1px solid var(--line);margin-bottom:18px">${[['aktif', 'Yapılacak'], ['onay', 'Onay bekleyen'], ['bitti', 'Onaylanan']].map(([k, l]) => `<button data-a="filter" data-id="${k}" aria-current="${f === k}">${l}</button>`).join('')}</nav>
-${groups.filter(g => g[1].length).map(([h, ts]) => `${h ? `<h2 style="margin:18px 0 12px">${h}</h2>` : ''}<div class="grid">${ts.map(t => vTaskCard(t)).join('')}</div>`).join('') || '<p class="empty">Bu listede iş yok.</p>'}</div>`;
+  const title = f === 'aktif' ? `Merhaba ${esc(u.name.split(' ')[0])}` : f === 'onay' ? 'Onay bekleyen işlerin' : 'Onaylanan işlerin';
+  const sub = f === 'aktif' ? (act.length ? `${act.length} işin var. Bitirdiğinde fotoğrafını çekip gönder.` : 'Şu an açık işin yok.') : f === 'onay' ? 'Mimar kontrol ediyor. Onaylanınca sana bildirim gelecek.' : 'Tebrikler, bu işler tamam.';
+  return `<div class="wrap sec"><h1>${title}</h1><p class="mute" style="margin-top:8px">${sub}</p></div>
+<div class="wrap">${groups.filter(g => g[1].length).map(([h, ts]) => `${h ? `<h2 style="margin:8px 0 12px;${h === 'Geciken' ? 'color:var(--red)' : ''}">${h}</h2>` : ''}<div class="grid" style="margin-bottom:24px">${ts.map(vTaskCard).join('')}</div>`).join('') || `<div class="card">${empty(f === 'aktif' ? 'checkc' : 'clock', f === 'aktif' ? 'Yapılacak işin kalmadı. Eline sağlık!' : 'Bu listede iş yok.')}</div>`}</div>`;
 }
 function vTaskCard(t) {
   const p = proj(t.projectId), f = db.phases.find(x => x.id === t.phaseId);
-  const cl = t.checklist.length ? t.checklist.filter(x => x.d).length / t.checklist.length : null;
-  return `<article class="card task"><div class="row between"><span class="small mute">${esc(p?.name)} · ${esc(f?.name)}</span>${chip(t)}</div><h3>${esc(t.title)}</h3>
-<div class="meta"><span>Termin: ${fds(t.due)} (${dueTxt(t.due)})</span>${cl !== null ? `<span>${t.checklist.filter(x => x.d).length}/${t.checklist.length} adım</span>` : ''}</div>
-${cl !== null ? bar(cl, 'thin') : ''}
-${t.reject && t.status !== 'done' ? `<p class="note bad"><b>Düzeltme istendi:</b> ${esc(t.reject)}</p>` : ''}
-<div class="row">${t.status === 'todo' ? `<button class="pri" data-a="start" data-id="${t.id}">İşe başladım</button>` : ''}${t.status === 'doing' ? `<button class="pri" data-a="m" data-id="finish:${t.id}">Bitirdim</button>` : ''}<button data-a="m" data-id="detail:${t.id}">Detay</button></div></article>`;
+  const n = t.checklist.length, k = t.checklist.filter(x => x.d).length;
+  return `<article class="card tcard${late(t) ? ' is-late' : ''}"><div class="top2"><span>${esc(p?.name)} · ${esc(f?.name)}</span>${due(t)}</div>
+<h3>${esc(t.title)}</h3>${steps(t)}
+${n ? `<div style="display:grid;gap:6px"><span class="small mute">${k}/${n} adım tamam</span>${bar(k / n, 'thin green')}</div>` : ''}
+${t.reject && t.status !== 'done' ? `<p class="note bad">${ic('alert')}<span><b>Mimar düzeltme istedi:</b> ${esc(t.reject)}</span></p>` : ''}
+<div class="row">${t.status === 'todo' ? `<button class="pri lg" style="flex:1" data-a="start" data-id="${t.id}">${ic('play')}İşe başla</button>` : ''}${t.status === 'doing' ? `<button class="ok lg" style="flex:1" data-a="m" data-id="finish:${t.id}">${ic('camera')}Bitirdim</button>` : ''}<button class="lg" data-a="m" data-id="detail:${t.id}"${t.status === 'review' || t.status === 'done' ? ' style="flex:1"' : ''}>Detay</button></div></article>`;
 }
 
-/* ---------- modallar ---------- */
-function sheet(title, body, wide) { return `<div class="modal" data-a="bg"><div class="sheet${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="x ghost" data-a="close" aria-label="Kapat">✕</button></header>${body}</div></div>`; }
+/* ---------- pencereler ---------- */
+function sheet(title, body, wide) { return `<div class="modal" data-a="bg"><div class="sheet${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="ghost iconbtn" data-a="close" aria-label="Kapat">${ic('x')}</button></header>${body}</div></div>`; }
 function vModal(u) {
   const m = ui.modal; if (!m) return '';
-  const [k, id] = m.split(':');
+  const i0 = m.indexOf(':'), k = i0 < 0 ? m : m.slice(0, i0), id = i0 < 0 ? '' : m.slice(i0 + 1);
   const workers = db.users.filter(x => x.role === 'worker'), clients = db.users.filter(x => x.role === 'client');
   if (k === 'notes') {
     const ns = db.notes.filter(n => n.userId === u.id).sort((a, b) => b.at - a.at).slice(0, 30);
-    return sheet('Bildirimler', `<div class="list">${ns.map(n => `<div class="act"><div><p${n.read ? '' : ' style="font-weight:700"'}>${esc(n.text)}</p><span class="small mute">${ft(n.at)}</span></div></div>`).join('') || '<p class="mute">Bildirim yok.</p>'}</div>`);
+    return sheet('Bildirimler', ns.length ? `<div class="list">${ns.map(n => `<div class="feed${n.read ? '' : ' unread'}"><span class="ico ${/onaylandı|tamamlandı|alındı/.test(n.text) ? 'green' : /düzeltme|bildirdi/.test(n.text) ? 'amber' : ''}">${ic(/onaylandı|tamamlandı/.test(n.text) ? 'check' : /ödeme/.test(n.text) ? 'wallet' : /ek iş/i.test(n.text) ? 'file' : /görev/i.test(n.text) ? 'tool' : 'bell')}</span><div><p>${esc(n.text)}</p><span class="small mute">${ft(n.at)}</span></div></div>`).join('')}</div>` : empty('bell', 'Bildirim yok.'));
   }
   if (k === 'photo') {
-    const [tid, i] = id.split('|'); const t = db.tasks.find(x => x.id === tid);
-    return t ? sheet(t.title, `<div class="lightbox"><img src="${esc(t.photos[+i])}" alt="${esc(t.title)}"></div><p class="mute small">${esc(user(t.workerId).name)} · ${t.doneAt ? ft(t.doneAt) : ''}</p>${t.note ? `<p>${esc(t.note)}</p>` : ''}`, true) : '';
+    const j = id.lastIndexOf(':'), t = db.tasks.find(x => x.id === id.slice(0, j)), n = +id.slice(j + 1);
+    if (!t) return '';
+    const nav = t.photos.length > 1 ? `<div class="row between"><button data-a="photo" data-id="${t.id}:${(n - 1 + t.photos.length) % t.photos.length}">${ic('back')}Önceki</button><span class="mute small">${n + 1} / ${t.photos.length}</span><button data-a="photo" data-id="${t.id}:${(n + 1) % t.photos.length}">Sonraki${ic('next')}</button></div>` : '';
+    return sheet(t.title, `<div class="lightbox"><img src="${esc(t.photos[n])}" alt="${esc(t.title)}"></div>${nav}${person(user(t.workerId), t.doneAt ? ft(t.doneAt) : '')}${t.note ? `<p class="note">${ic('chat')}<span>${esc(t.note)}</span></p>` : ''}${u.role === 'admin' && t.status === 'review' ? `<div class="acts" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="ok lg" data-a="approve" data-id="${t.id}">${ic('check')}Onayla</button><button class="lg" data-a="m" data-id="reject:${t.id}">${ic('undo')}Düzelttir</button></div>` : ''}`, true);
   }
   if (k === 'project') {
     const p = proj(id) || { name: '', clientId: clients[0]?.id, address: '', start: today(), end: plus(90), budget: '', note: '' };
-    return sheet(id ? 'Projeyi düzenle' : 'Yeni proje', `<form class="form" data-f="project" data-id="${id || ''}">
-<label for="pn">Proje adı<input id="pn" name="name" required value="${esc(p.name)}"></label>
+    return sheet(id ? 'Projeyi düzenle' : 'Yeni proje', `<form class="form" data-f="project" data-id="${esc(id)}">
+<label for="pn">Proje adı<input id="pn" name="name" required value="${esc(p.name)}" placeholder="Örn. Bebek Daire Yenileme"></label>
 <div class="two"><label for="pc">Müşteri<select id="pc" name="clientId">${clients.map(c => opt(c.id, c.name, p.clientId)).join('')}</select></label><label for="pa">Adres<input id="pa" name="address" value="${esc(p.address)}"></label></div>
-<div class="two"><label for="ps">Başlangıç<input id="ps" type="date" name="start" value="${esc(p.start)}" required></label><label for="pe">Planlanan teslim<input id="pe" type="date" name="end" value="${esc(p.end)}" required></label></div>
-<label for="pb">Bütçe (TL)<input id="pb" name="budget" type="number" min="0" step="1000" value="${esc(p.budget)}"></label>
-<label for="pd">Kısa açıklama<input id="pd" name="note" value="${esc(p.note)}"></label>
-${id ? '' : '<label class="check"><input type="checkbox" name="tpl" checked> Standart aşamaları ekle (yıkım, tesisat, elektrik, sıva, seramik, boya, doğrama, teslim)</label>'}
-<div class="row"><button class="pri">Kaydet</button>${id ? `<button type="button" class="danger ghost" data-a="delproj" data-id="${id}">Projeyi sil</button>` : ''}</div></form>`);
+<div class="two"><label for="ps">Başlangıç<input id="ps" type="date" name="start" value="${esc(p.start)}" required></label><label for="pe">Teslim tarihi<input id="pe" type="date" name="end" value="${esc(p.end)}" required></label></div>
+<label for="pb">Bütçe (TL)<input id="pb" name="budget" type="number" min="0" step="1000" inputmode="numeric" value="${esc(p.budget)}"></label>
+${id ? '' : '<label class="check"><input type="checkbox" name="tpl" checked> Hazır aşamaları ekle (yıkım, tesisat, elektrik, sıva, seramik, boya, doğrama, teslim)</label>'}
+<button class="pri lg">${ic('check')}Kaydet</button>${id ? `<button type="button" class="danger ghost" data-a="delproj" data-id="${esc(id)}">${ic('trash')}Projeyi sil</button>` : ''}</form>`);
   }
   if (k === 'phase') {
     const f = db.phases.find(x => x.id === id) || { name: '', weight: 10, start: today(), end: plus(14) };
-    return sheet(id ? 'Aşamayı düzenle' : 'Aşama ekle', `<form class="form" data-f="phase" data-id="${id || ''}">
-<label for="fn">Aşama adı<input id="fn" name="name" required value="${esc(f.name)}"></label>
-<label for="fw">Projedeki ağırlığı (%)<input id="fw" name="weight" type="number" min="1" max="100" value="${esc(f.weight)}"></label>
+    return sheet(id ? 'Aşamayı düzenle' : 'Aşama ekle', `<form class="form" data-f="phase" data-id="${esc(id)}">
+<label for="fn">Aşama adı<input id="fn" name="name" required value="${esc(f.name)}" placeholder="Örn. Mutfak montajı"></label>
+<label for="fw">Projedeki payı (%)<input id="fw" name="weight" type="number" min="1" max="100" inputmode="numeric" value="${esc(f.weight)}"></label>
 <div class="two"><label for="fs">Başlangıç<input id="fs" type="date" name="start" value="${esc(f.start)}"></label><label for="fe">Bitiş<input id="fe" type="date" name="end" value="${esc(f.end)}"></label></div>
-<p class="small mute">Ağırlık, bu aşamanın toplam ilerlemedeki payıdır. Örneğin seramik %20 ise, tamamı bittiğinde proje %20 ilerler.</p>
-<div class="row"><button class="pri">Kaydet</button>${id ? `<button type="button" class="danger ghost" data-a="delphase" data-id="${id}">Aşamayı sil</button>` : ''}</div></form>`);
+<p class="small mute">Pay, bu aşama bitince projenin ne kadar ilerleyeceğidir. Örneğin seramik %20 ise, bitince proje %20 ilerler.</p>
+<button class="pri lg">${ic('check')}Kaydet</button>${id ? `<button type="button" class="danger ghost" data-a="delphase" data-id="${esc(id)}">${ic('trash')}Aşamayı sil</button>` : ''}</form>`);
   }
   if (k === 'task') {
+    const [tid, fid] = id.split(':');
     const p = proj(ui.pid), fs = phasesOf(ui.pid);
-    const t = db.tasks.find(x => x.id === id) || { title: '', phaseId: curPhase(ui.pid)?.id || fs[0]?.id, workerId: workers[0]?.id, due: plus(7), size: 2, desc: '', checklist: [] };
-    if (!fs.length) return sheet('Görev ekle', '<p>Önce bir aşama ekleyin.</p>');
-    return sheet(id ? 'Görevi düzenle' : 'Görev ekle · ' + p.name, `<form class="form" data-f="task" data-id="${id || ''}">
+    const t = db.tasks.find(x => x.id === tid) || { title: '', phaseId: fid || curPhase(ui.pid)?.id || fs[0]?.id, workerId: workers[0]?.id, due: plus(7), size: 2, desc: '', checklist: [] };
+    return sheet(tid ? 'Görevi düzenle' : 'Yeni görev', `<form class="form" data-f="task" data-id="${esc(tid || '')}"><p class="mute small">${esc(p.name)}</p>
 <label for="tt">Yapılacak iş<input id="tt" name="title" required value="${esc(t.title)}" placeholder="Örn. Mutfak tezgâh arası seramik"></label>
-<div class="two"><label for="tf">Aşama<select id="tf" name="phaseId">${fs.map(f => opt(f.id, f.name, t.phaseId)).join('')}</select></label><label for="tw">Usta<select id="tw" name="workerId">${workers.map(w => opt(w.id, w.name + (w.trade ? ' · ' + w.trade : ''), t.workerId)).join('')}</select></label></div>
-<div class="two"><label for="td">Termin<input id="td" type="date" name="due" value="${esc(t.due)}" required></label><label for="tz">İşin büyüklüğü<select id="tz" name="size">${[[1, 'Küçük'], [2, 'Orta'], [3, 'Büyük']].map(([v, l]) => opt(String(v), l, String(t.size))).join('')}</select></label></div>
-<label for="tx">Açıklama<textarea id="tx" name="desc">${esc(t.desc)}</textarea></label>
-<label for="tc">Kontrol listesi (her satır bir adım)<textarea id="tc" name="checklist" placeholder="Temiz su hattı&#10;Atık su hattı&#10;Basınç testi">${esc(t.checklist.map(x => x.t).join('\n'))}</textarea></label>
-<div class="row"><button class="pri">Kaydet</button>${id ? `<button type="button" class="danger ghost" data-a="deltask" data-id="${id}">Görevi sil</button>` : ''}</div></form>`);
+<div class="two"><label for="tw">Usta<select id="tw" name="workerId">${workers.map(w => opt(w.id, w.name + (w.trade ? ' · ' + w.trade : ''), t.workerId)).join('')}</select></label><label for="td">Termin<input id="td" type="date" name="due" value="${esc(t.due)}" required></label></div>
+<div class="two"><label for="tf">Aşama<select id="tf" name="phaseId">${fs.map(f => opt(f.id, f.name, t.phaseId)).join('')}</select></label><label for="tz">İşin büyüklüğü<select id="tz" name="size">${[[1, 'Küçük'], [2, 'Orta'], [3, 'Büyük']].map(([v, l]) => opt(String(v), l, String(t.size))).join('')}</select></label></div>
+<label for="tx">Açıklama (isteğe bağlı)<textarea id="tx" name="desc" placeholder="Ustanın bilmesi gerekenler">${esc(t.desc)}</textarea></label>
+<label for="tc">Adımlar (her satıra bir adım)<textarea id="tc" name="checklist" placeholder="Temiz su hattı&#10;Atık su hattı&#10;Basınç testi">${esc(t.checklist.map(x => x.t).join('\n'))}</textarea></label>
+<button class="pri lg">${ic('check')}${tid ? 'Kaydet' : 'Ustaya gönder'}</button>${tid ? `<button type="button" class="danger ghost" data-a="deltask" data-id="${esc(tid)}">${ic('trash')}Görevi sil</button>` : ''}</form>`);
   }
   if (k === 'reject') {
     const t = db.tasks.find(x => x.id === id);
-    return sheet('Düzeltme iste', `<form class="form" data-f="reject" data-id="${id}"><p><b>${esc(t.title)}</b> · ${esc(user(t.workerId).name)}</p><label for="rr">Neyin düzeltilmesi gerekiyor?<textarea id="rr" name="reason" required placeholder="Örn. Duşakabin köşesindeki derzler eşit değil, yeniden çekilmeli."></textarea></label><button class="pri">Ustaya gönder</button></form>`);
+    return sheet('Düzeltme iste', `<form class="form" data-f="reject" data-id="${esc(id)}">${person(user(t.workerId), t.title)}<label for="rr">Ustaya ne söylemek istersiniz?<textarea id="rr" name="reason" required placeholder="Örn. Duşakabin köşesindeki derzler eşit değil, yeniden çekilmeli."></textarea></label><button class="pri lg">${ic('send')}Ustaya gönder</button></form>`);
   }
   if (k === 'finish') {
     const t = db.tasks.find(x => x.id === id);
-    return sheet('İşi bitirdim', `<form class="form" data-f="finish" data-id="${id}"><p><b>${esc(t.title)}</b> · ${esc(proj(t.projectId)?.name)}</p>
-${t.checklist.length ? `<fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend class="small" style="font-weight:600;margin-bottom:6px">Adımlar</legend>${t.checklist.map((c, i) => `<label class="check"><input type="checkbox" data-a="cl" data-id="${t.id}:${i}" ${c.d ? 'checked' : ''}> ${esc(c.t)}</label>`).join('')}</fieldset>` : ''}
-<label for="ph">Fotoğraf ekle (işin son hali)<input id="ph" type="file" accept="image/*" capture="environment" multiple data-a="files"></label>
-<div class="thumbs" id="draft">${ui.draft.map(s => `<img src="${esc(s)}" alt="Eklenen fotoğraf">`).join('')}</div>
-<label for="nt">Not<textarea id="nt" name="note" placeholder="Örn. Derz dolgusu kuruyunca silikon çekilecek.">${esc(t.note)}</textarea></label>
-<p class="small mute">${db.settings.approval ? 'Gönderince mimar kontrol edip onaylayacak; onaydan sonra ilerleme müşteriye yansır.' : 'Gönderince iş tamamlanmış sayılır ve ilerleme müşteriye yansır.'}</p>
-<button class="pri">Gönder</button></form>`);
+    return sheet('İşi bitirdim', `<form class="form" data-f="finish" data-id="${esc(id)}"><div><h3>${esc(t.title)}</h3><p class="small mute">${esc(proj(t.projectId)?.name)}</p></div>
+${t.checklist.length ? `<div style="display:grid;gap:8px"><b class="small">Adımları işaretle</b>${t.checklist.map((c, i) => `<label class="check"><input type="checkbox" data-a="cl" data-id="${t.id}:${i}" ${c.d ? 'checked' : ''}> ${esc(c.t)}</label>`).join('')}</div>` : ''}
+<label class="shoot" for="ph"><span class="ico">${ic('camera')}</span><b>Fotoğraf çek veya seç</b><span class="small mute">İşin son hali görünsün, birden fazla seçebilirsin</span></label><input id="ph" class="vh" type="file" accept="image/*" capture="environment" multiple data-a="files">
+<div class="thumbs" id="draft">${draftHtml()}</div>
+<label for="nt">Not (isteğe bağlı)<textarea id="nt" name="note" placeholder="Örn. Derz dolgusu kuruyunca silikon çekilecek.">${esc(t.note)}</textarea></label>
+<p class="small mute">${db.settings.approval ? 'Gönderince mimar kontrol edecek. Onaylanınca sana haber gelir.' : 'Gönderince iş tamamlanır ve müşteri görür.'}</p>
+<button class="ok lg">${ic('send')}Gönder</button></form>`);
   }
   if (k === 'detail') {
-    const t = db.tasks.find(x => x.id === id), f = db.phases.find(x => x.id === t.phaseId);
-    return sheet(t.title, `<p class="mute">${esc(proj(t.projectId)?.name)} · ${esc(f?.name)} · Termin ${fd(t.due)}</p><div>${chip(t)}</div>
+    const t = db.tasks.find(x => x.id === id), f = db.phases.find(x => x.id === t.phaseId), lock = t.status === 'done' || t.status === 'review';
+    return sheet(t.title, `<p class="mute">${esc(proj(t.projectId)?.name)} · ${esc(f?.name)}</p>${steps(t)}<div>${due(t)}</div>
 ${t.desc ? `<p>${esc(t.desc)}</p>` : ''}
-${t.reject && t.status !== 'done' ? `<p class="note bad"><b>Düzeltme istendi:</b> ${esc(t.reject)}</p>` : ''}
-${t.checklist.length ? `<div style="display:grid;gap:8px"><b>Adımlar</b>${t.checklist.map((c, i) => `<label class="check"><input type="checkbox" data-a="cl" data-id="${t.id}:${i}" ${c.d ? 'checked' : ''} ${t.status === 'done' || t.status === 'review' ? 'disabled' : ''}> ${esc(c.t)}</label>`).join('')}</div>` : ''}
+${t.reject && t.status !== 'done' ? `<p class="note bad">${ic('alert')}<span><b>Mimar düzeltme istedi:</b> ${esc(t.reject)}</span></p>` : ''}
+${t.checklist.length ? `<div style="display:grid;gap:8px"><b class="small">Adımlar</b>${t.checklist.map((c, i) => `<label class="check"><input type="checkbox" data-a="cl" data-id="${t.id}:${i}" ${c.d ? 'checked' : ''} ${lock ? 'disabled' : ''}> ${esc(c.t)}</label>`).join('')}</div>` : ''}
 ${t.photos.length ? `<div class="thumbs">${t.photos.map((s, i) => `<button data-a="photo" data-id="${t.id}:${i}" aria-label="Fotoğrafı büyüt"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}
-${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
-<div class="row">${t.status === 'todo' ? `<button class="pri" data-a="start" data-id="${t.id}">İşe başladım</button>` : ''}${t.status === 'doing' ? `<button class="pri" data-a="m" data-id="finish:${t.id}">Bitirdim</button>` : ''}<button data-a="m" data-id="issue:${t.id}">Sorun / malzeme bildir</button></div>`);
+${t.note ? `<p class="note">${ic('chat')}<span>${esc(t.note)}</span></p>` : ''}
+<div style="display:grid;gap:10px">${t.status === 'todo' ? `<button class="pri lg" data-a="start" data-id="${t.id}">${ic('play')}İşe başla</button>` : ''}${t.status === 'doing' ? `<button class="ok lg" data-a="m" data-id="finish:${t.id}">${ic('camera')}Bitirdim</button>` : ''}<button class="lg" data-a="m" data-id="issue:${t.id}">${ic('alert')}Sorun / malzeme bildir</button></div>`);
   }
   if (k === 'issue') {
     const t = db.tasks.find(x => x.id === id);
     const ps = [...new Set(db.tasks.filter(x => x.workerId === u.id).map(x => x.projectId))].map(proj).filter(Boolean);
-    return sheet('Sorun / malzeme bildir', `<form class="form" data-f="issue" data-id="${id || ''}">
-${t ? `<p><b>${esc(t.title)}</b> · ${esc(proj(t.projectId)?.name)}</p>` : `<label for="ip">Proje<select id="ip" name="projectId">${ps.map(p => opt(p.id, p.name)).join('')}</select></label>`}
-<label for="ik">Tür<select id="ik" name="kind">${['Malzeme', 'Sorun', 'Soru'].map(x => opt(x, x)).join('')}</select></label>
-<label for="it">Açıklama<textarea id="it" name="text" required placeholder="Örn. 4 m² daha duvar seramiği gerekiyor, aynı seri."></textarea></label><button class="pri">Mimara gönder</button></form>`);
+    return sheet('Mimara bildir', `<form class="form" data-f="issue" data-id="${esc(id)}">
+${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` : `<label for="ip">Hangi proje?<select id="ip" name="projectId">${ps.map(p => opt(p.id, p.name)).join('')}</select></label>`}
+<fieldset style="border:0;margin:0;padding:0;display:grid;gap:8px"><legend class="small" style="font-weight:600;margin-bottom:8px">Ne bildirmek istiyorsun?</legend><div class="two">${[['Malzeme', 'Malzeme lazım', 'box'], ['Sorun', 'Sorun var', 'alert'], ['Soru', 'Sorum var', 'chat']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="kind" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset>
+<label for="it">Açıklama<textarea id="it" name="text" required placeholder="Örn. 4 m² daha duvar seramiği gerekiyor, aynı seri."></textarea></label><button class="pri lg">${ic('send')}Mimara gönder</button></form>`);
   }
-  if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri">Kaydet</button></form>`);
-  if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" value="0"></label></div><p class="small mute">Müşteriye bildirim gider; onaylarsa maliyet hesaba eklenir.</p><button class="pri">Müşteriye gönder</button></form>`);
-  if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><div class="two"><label for="ur">Rol<select id="ur" name="role">${opt('worker', 'Usta')}${opt('client', 'Müşteri')}${opt('admin', 'Ofis çalışanı')}</select></label><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label></div><label for="up">Telefon<input id="up" name="phone" type="tel"></label><p class="small mute">Kişiye 4 haneli giriş kodu otomatik verilir; WhatsApp ile davet gönderebilirsiniz.</p><button class="pri">Ekle</button></form>`);
-  if (k === 'deluser') return sheet('Kişiyi kaldır', `<p><b>${esc(user(id).name)}</b> uygulamadan kaldırılsın mı? Geçmiş kayıtlar kalır.</p><div class="row"><button class="pri" data-a="deluser" data-id="${id}">Kaldır</button><button data-a="close">Vazgeç</button></div>`);
-  if (k === 'reset') return sheet('Örnek verilere dön', `<p>Tüm değişiklikler silinip örnek veriler yüklenecek.</p><div class="row"><button class="pri" data-a="reset">Sıfırla</button><button data-a="close">Vazgeç</button></div>`);
+  if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" inputmode="numeric" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri lg">${ic('check')}Kaydet</button></form>`);
+  if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required placeholder="Örn. Balkona deck kaplama"></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" inputmode="numeric" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" inputmode="numeric" value="0"></label></div><p class="small mute">Müşteriye bildirim gider. Onaylarsa tutar hesaba eklenir.</p><button class="pri lg">${ic('send')}Müşteriye gönder</button></form>`);
+  if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:600;margin-bottom:8px">Rolü</legend><div class="two">${[['worker', 'Usta', 'tool'], ['client', 'Müşteri', 'home'], ['admin', 'Ofis', 'building']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="role" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset><div class="two"><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label><label for="up">Telefon<input id="up" name="phone" type="tel" inputmode="tel"></label></div><p class="small mute">4 haneli giriş kodu otomatik verilir. Sonra WhatsApp ile davet gönderebilirsiniz.</p><button class="pri lg">${ic('plus')}Ekle</button></form>`);
+  if (k === 'deluser') return sheet('Kişiyi kaldır', `${person(user(id))}<p>Bu kişi uygulamadan kaldırılsın mı? Geçmiş kayıtlar silinmez.</p><div class="row"><button class="pri" data-a="deluser" data-id="${esc(id)}">${ic('trash')}Kaldır</button><button data-a="close">Vazgeç</button></div>`);
+  if (k === 'reset') return sheet('Örnek verilere dön', `<p>Yaptığınız tüm değişiklikler silinip örnek veriler yüklenecek.</p><div class="row"><button class="pri" data-a="reset">${ic('undo')}Sıfırla</button><button data-a="close">Vazgeç</button></div>`);
   return '';
 }
+const draftHtml = () => ui.draft.map((s, i) => `<div><img src="${esc(s)}" alt="Eklenen fotoğraf ${i + 1}"><button type="button" class="rm" data-a="rmdraft" data-id="${i}" aria-label="Fotoğrafı çıkar">${ic('x')}</button></div>`).join('');
 
 /* ---------- yönlendirme ---------- */
 function route(u) {
-  if (!ui.view) ui.view = u.role === 'admin' ? 'panel' : u.role === 'client' ? 'proje' : 'gorevler';
-  if (u.role === 'client') { ui.view = 'proje'; const mine = db.projects.filter(p => p.clientId === u.id); if (!mine.some(p => p.id === ui.pid)) ui.pid = mine[0]?.id; if (!ui.pid) return '<div class="wrap sec"><h1>Hoş geldiniz</h1><p class="empty" style="margin-top:16px">Size atanmış bir proje henüz yok.</p></div>'; return vProject(u); }
+  if (u.role === 'client') {
+    const mine = db.projects.filter(p => p.clientId === u.id);
+    if (!mine.some(p => p.id === ui.pid)) ui.pid = mine[0]?.id;
+    if (!ui.pid) return `<div class="wrap sec"><h1>Hoş geldiniz</h1><div class="card" style="margin-top:16px">${empty('home', 'Size atanmış bir proje henüz yok.')}</div></div>`;
+    return vProject(u);
+  }
   if (u.role === 'worker') return vWorker(u);
-  return { panel: vPanel, projeler: vProjects, proje: vProject, onaylar: vApprovals, kisiler: vPeople, ayarlar: vSettings }[ui.view]?.(u) || vPanel();
+  if (!ui.view) ui.view = 'panel';
+  return ({ panel: vPanel, projeler: vProjects, proje: vProject, onaylar: vApprovals, kisiler: vPeople, ayarlar: vSettings }[ui.view] || vPanel)(u);
 }
 function render() {
   const u = me(), app = $('#app');
@@ -450,72 +533,80 @@ function render() {
   app.innerHTML = vTop(u) + `<main>${route(u)}</main>` + vModal(u);
   const c = $('#chat'); if (c) c.scrollTop = c.scrollHeight;
 }
+const go = () => { ui.modal = null; render(); scrollTo(0, 0); };
 
 /* ---------- eylemler ---------- */
 function approve(t, by) {
   t.status = 'done'; t.approvedAt = Date.now(); t.reject = '';
   const p = proj(t.projectId);
   log(p.id, `${t.title} tamamlandı.`);
-  notify(t.workerId !== by ? t.workerId : null, `"${t.title}" işiniz onaylandı.`);
+  if (t.workerId !== by) notify(t.workerId, `"${t.title}" işin onaylandı. Eline sağlık!`);
   notify(p.clientId, `${p.name}: "${t.title}" tamamlandı. Proje %${pct(projProg(p.id))} oldu.`);
 }
+function tryLogin() {
+  const u = user(ui.pick);
+  if (u.pin === ui.pin) { session = u.id; try { localStorage.setItem(SKEY, u.id); } catch (e) { } ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; go(); }
+  else { ui.pin = ''; render(); const d = $('#dots'); if (d) { d.classList.add('err'); d.setAttribute('aria-label', 'Kod hatalı, tekrar deneyin'); } toast('Kod hatalı, tekrar deneyin.', 1); }
+}
 const A = {
-  pick: id => { ui.pick = id; render(); setTimeout(() => $('#pin')?.focus(), 0); },
-  home: () => { ui.view = ''; ui.modal = null; render(); scrollTo(0, 0); },
-  go: id => { if (id.startsWith('proje:')) { ui.view = 'proje'; ui.pid = id.slice(6); ui.tab = 'genel'; } else if (id === 'talep') { ui.modal = 'issue:'; } else ui.view = id; render(); scrollTo(0, 0); },
-  open: id => { ui.view = 'proje'; ui.pid = id; ui.tab = 'genel'; render(); scrollTo(0, 0); },
+  lrole: id => { ui.lr = id; ui.pick = null; render(); },
+  pick: id => { ui.pick = id; ui.pin = ''; render(); },
+  lback: () => { if (ui.pick) ui.pick = null; else ui.lr = null; ui.pin = ''; render(); },
+  key: id => { if (id === 'del') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < 4) ui.pin += id; if (ui.pin.length === 4) return tryLogin(); render(); },
+  home: () => { const u = me(); if (u.role === 'admin') ui.view = 'panel'; else if (u.role === 'client') ui.tab = 'genel'; else ui.filter = 'aktif'; go(); },
+  nav: id => {
+    const u = me();
+    if (u.role === 'admin') ui.view = id;
+    else if (u.role === 'client') ui.tab = id;
+    else if (id === 'talep') { ui.modal = 'issue'; return render(); }
+    else ui.filter = id;
+    go();
+  },
+  open: id => { ui.view = 'proje'; ui.pid = id; ui.tab = 'genel'; go(); },
   tab: id => { ui.tab = id; ui.modal = null; render(); },
-  filter: id => { ui.filter = id; render(); },
-  logout: () => { session = null; ui.view = ''; ui.pick = null; try { localStorage.removeItem(SKEY); } catch (e) { } render(); },
+  logout: () => { session = null; ui.view = ''; ui.pick = null; ui.lr = null; ui.pin = ''; ui.modal = null; try { localStorage.removeItem(SKEY); } catch (e) { } render(); scrollTo(0, 0); },
   notes: () => { ui.modal = 'notes'; render(); db.notes.forEach(n => { if (n.userId === session) n.read = true; }); save(); },
   m: id => { ui.modal = id; ui.draft = []; render(); },
   close: () => { ui.modal = null; render(); },
-  bg: (id, el, e) => { if (e.target === el) A.close(); },
-  photo: id => { const i = id.lastIndexOf(':'); ui.modal = 'photo:' + id.slice(0, i) + '|' + id.slice(i + 1); render(); },
-  approve: id => { const t = db.tasks.find(x => x.id === id); approve(t, session); save(); render(); toast('Onaylandı, müşteri bilgilendirildi.'); },
+  photo: id => { ui.modal = 'photo:' + id; render(); },
+  approve: id => { const t = db.tasks.find(x => x.id === id); approve(t, session); ui.modal = null; save(); render(); toast('Onaylandı. Müşteri bilgilendirildi.'); },
   reopen: id => { const t = db.tasks.find(x => x.id === id); t.status = 'review'; t.approvedAt = null; save(); render(); },
-  start: id => { const t = db.tasks.find(x => x.id === id); t.status = 'doing'; log(t.projectId, `${t.title} başladı.`); ui.modal = null; save(); render(); toast('İyi çalışmalar!'); },
+  start: id => { const t = db.tasks.find(x => x.id === id); t.status = 'doing'; log(t.projectId, `${t.title} başladı.`); ui.modal = null; save(); render(); toast('Kolay gelsin!'); },
   cl: id => { const [tid, i] = id.split(':'); const t = db.tasks.find(x => x.id === tid); t.checklist[+i].d = !t.checklist[+i].d; save(); },
-  resolve: id => { const i = db.issues.find(x => x.id === id); i.done = true; notify(i.userId, `Talebiniz çözüldü: ${i.text}`); save(); render(); },
+  rmdraft: id => { ui.draft.splice(+id, 1); const d = $('#draft'); if (d) d.innerHTML = draftHtml(); },
+  resolve: id => { const i = db.issues.find(x => x.id === id); i.done = true; notify(i.userId, `Talebin halledildi: ${i.text}`); save(); render(); toast('Ustaya bildirildi.'); },
   paid: id => { const x = db.payments.find(y => y.id === id); x.paid = !x.paid; if (x.paid) { log(x.projectId, `${x.title} ödemesi alındı.`); notify(proj(x.projectId).clientId, `${x.title} ödemeniz alındı, teşekkür ederiz.`); } save(); render(); },
-  chg: id => { const [cid, st] = id.split(':'); const c = db.changes.find(x => x.id === cid); c.status = st; const p = proj(c.projectId); log(p.id, `Ek iş ${st === 'approved' ? 'onaylandı' : 'reddedildi'}: ${c.title}.`); notify(admins(), `${user(p.clientId).name} ek işi ${st === 'approved' ? 'onayladı' : 'reddetti'}: ${c.title}`); save(); render(); toast(st === 'approved' ? 'Onayınız kaydedildi.' : 'Kaydedildi.'); },
+  chg: id => { const [cid, st] = id.split(':'); const c = db.changes.find(x => x.id === cid); c.status = st; const p = proj(c.projectId); log(p.id, `Ek iş ${st === 'approved' ? 'onaylandı' : 'istenmedi'}: ${c.title}.`); notify(admins(), `${user(p.clientId).name} ek işi ${st === 'approved' ? 'onayladı' : 'istemedi'}: ${c.title}`); save(); render(); toast(st === 'approved' ? 'Onayınız mimara iletildi.' : 'Kararınız mimara iletildi.'); },
   appr: () => { db.settings.approval = !db.settings.approval; save(); toast('Ayar kaydedildi.'); },
-  copy: async () => { try { await navigator.clipboard.writeText(JSON.stringify(db)); toast('Veriler panoya kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.'); } },
-  reset: () => { db = seed(); save(); ui.modal = null; ui.view = ''; render(); toast('Örnek veriler yüklendi.'); },
+  copy: async () => { try { await navigator.clipboard.writeText(JSON.stringify(db)); toast('Veriler panoya kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
+  reset: () => { db = seed(); save(); ui.view = ''; go(); toast('Örnek veriler yüklendi.'); },
   deluser: id => { db.users = db.users.filter(u => u.id !== id); ui.modal = null; save(); render(); },
-  deltask: id => { db.tasks = db.tasks.filter(t => t.id !== id); ui.modal = null; save(); render(); },
+  deltask: id => { db.tasks = db.tasks.filter(t => t.id !== id); ui.modal = null; save(); render(); toast('Görev silindi.'); },
   delphase: id => { db.phases = db.phases.filter(f => f.id !== id); db.tasks = db.tasks.filter(t => t.phaseId !== id); ui.modal = null; save(); render(); },
-  delproj: id => { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); ui.modal = null; ui.view = 'projeler'; save(); render(); }
+  delproj: id => { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); ui.view = 'projeler'; save(); go(); }
 };
 const F = {
-  login: d => {
-    const u = db.users.find(x => x.id === ui.pick);
-    if (!u) return toast('Önce adınızı seçin.');
-    if (u.pin !== d.pin.trim()) return toast('Kod hatalı.');
-    session = u.id; try { localStorage.setItem(SKEY, u.id); } catch (e) { }
-    ui.view = ''; ui.pid = null; render(); scrollTo(0, 0);
-  },
-  msg: d => { db.messages.push({ id: uid(), projectId: ui.pid, userId: session, text: d.text.trim(), at: Date.now() }); const p = proj(ui.pid); notify(me().role === 'client' ? admins() : p.clientId, `${me().name}: ${d.text.trim().slice(0, 80)}`); save(); render(); $('#msgtext')?.focus(); },
+  msg: d => { const text = d.text.trim(); if (!text) return; db.messages.push({ id: uid(), projectId: ui.pid, userId: session, text, at: Date.now() }); const p = proj(ui.pid); notify(me().role === 'client' ? admins() : p.clientId, `${me().name}: ${text.slice(0, 80)}`); save(); render(); $('#msgtext')?.focus(); },
   project: (d, f) => {
     const id = f.dataset.id;
-    const v = { name: d.name.trim(), clientId: d.clientId, address: d.address, start: d.start, end: d.end, budget: +d.budget || 0, note: d.note };
+    const v = { name: d.name.trim(), clientId: d.clientId, address: d.address, start: d.start, end: d.end, budget: +d.budget || 0 };
     if (id) Object.assign(proj(id), v);
     else {
-      const p = { id: uid(), ...v }; db.projects.push(p);
-      if (d.tpl) { const n = TEMPLATE.length, len = Math.max(n, daysTo(d.end) - daysTo(d.start)); TEMPLATE.forEach(([name, weight], i) => { const s = parse(d.start); const a = new Date(s); a.setDate(s.getDate() + Math.round(len * i / n)); const b = new Date(s); b.setDate(s.getDate() + Math.round(len * (i + 1) / n)); db.phases.push({ id: uid(), projectId: p.id, name, weight, start: ymd(a), end: ymd(b) }); }); }
-      log(p.id, 'Proje oluşturuldu.'); notify(p.clientId, `${p.name} projeniz uygulamada açıldı. İlerlemeyi buradan takip edebilirsiniz.`);
+      const p = { id: uid(), note: '', ...v }; db.projects.push(p);
+      if (d.tpl) { const n = TEMPLATE.length, len = Math.max(n, daysTo(d.end) - daysTo(d.start)); TEMPLATE.forEach(([name, weight], i) => { const s = parse(d.start), a = new Date(s), b = new Date(s); a.setDate(s.getDate() + Math.round(len * i / n)); b.setDate(s.getDate() + Math.round(len * (i + 1) / n)); db.phases.push({ id: uid(), projectId: p.id, name, weight, start: ymd(a), end: ymd(b) }); }); }
+      log(p.id, 'Proje oluşturuldu.'); notify(p.clientId, `${p.name} projeniz açıldı. İlerlemeyi buradan takip edebilirsiniz.`);
       ui.view = 'proje'; ui.pid = p.id; ui.tab = 'gorevler';
     }
     ui.modal = null; save(); render(); toast('Proje kaydedildi.');
   },
-  phase: (d, f) => { const id = f.dataset.id; const v = { name: d.name.trim(), weight: +d.weight || 1, start: d.start, end: d.end }; if (id) Object.assign(db.phases.find(x => x.id === id), v); else db.phases.push({ id: uid(), projectId: ui.pid, ...v }); ui.modal = null; save(); render(); },
+  phase: (d, f) => { const id = f.dataset.id; const v = { name: d.name.trim(), weight: +d.weight || 1, start: d.start, end: d.end }; if (id) Object.assign(db.phases.find(x => x.id === id), v); else db.phases.push({ id: uid(), projectId: ui.pid, ...v }); ui.modal = null; save(); render(); toast('Aşama kaydedildi.'); },
   task: (d, f) => {
     const id = f.dataset.id, old = db.tasks.find(x => x.id === id);
     const prev = old ? Object.fromEntries(old.checklist.map(c => [c.t, c.d])) : {};
     const v = { title: d.title.trim(), phaseId: d.phaseId, workerId: d.workerId, due: d.due, size: +d.size, desc: d.desc, checklist: d.checklist.split('\n').map(s => s.trim()).filter(Boolean).map(t => ({ t, d: !!prev[t] })) };
     if (old) { if (old.workerId !== v.workerId) notify(v.workerId, `Yeni görev: ${v.title} (${proj(old.projectId).name})`); Object.assign(old, v); }
     else { db.tasks.push({ id: uid(), projectId: ui.pid, status: 'todo', photos: [], note: '', reject: '', doneAt: null, approvedAt: null, ...v }); notify(v.workerId, `Yeni görev: ${v.title} (${proj(ui.pid).name}), termin ${fds(v.due)}.`); }
-    ui.modal = null; save(); render(); toast(old ? 'Görev güncellendi.' : 'Görev ustaya iletildi.');
+    ui.modal = null; save(); render(); toast(old ? 'Görev güncellendi.' : 'Görev ustaya gönderildi.');
   },
   reject: (d, f) => { const t = db.tasks.find(x => x.id === f.dataset.id); t.status = 'doing'; t.reject = d.reason.trim(); notify(t.workerId, `"${t.title}" için düzeltme istendi: ${t.reject}`); ui.modal = null; save(); render(); toast('Ustaya iletildi.'); },
   finish: (d, f) => {
@@ -523,12 +614,12 @@ const F = {
     t.photos = t.photos.concat(ui.draft); t.note = d.note.trim(); t.doneAt = Date.now(); ui.draft = [];
     if (db.settings.approval) { t.status = 'review'; notify(admins(), `${me().name} "${t.title}" işini bitirdi, onayınızı bekliyor.`); log(t.projectId, `${t.title} bitirildi, kontrol ediliyor.`); }
     else approve(t, session);
-    ui.modal = null; save(); render(); toast(db.settings.approval ? 'Gönderildi, mimar onayı bekleniyor.' : 'İş tamamlandı.');
+    ui.modal = null; save(); render(); toast(db.settings.approval ? 'Gönderildi. Mimar kontrol edecek.' : 'İş tamamlandı.');
   },
-  issue: (d, f) => { const t = db.tasks.find(x => x.id === f.dataset.id); const pid = t ? t.projectId : d.projectId; if (!pid) return toast('Size atanmış proje yok.'); db.issues.push({ id: uid(), projectId: pid, userId: session, kind: d.kind, text: (t ? t.title + ': ' : '') + d.text.trim(), at: Date.now(), done: false }); notify(admins(), `${me().name} ${d.kind.toLowerCase()} bildirdi: ${d.text.trim().slice(0, 80)}`); ui.modal = null; save(); render(); toast('Mimara iletildi.'); },
-  pay: d => { db.payments.push({ id: uid(), projectId: ui.pid, title: d.title.trim(), amount: +d.amount, due: d.due, paid: false }); ui.modal = null; save(); render(); },
-  change: d => { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, title: d.title.trim(), desc: d.desc, cost: +d.cost, days: +d.days || 0, status: 'pending', at: Date.now() }); notify(p.clientId, `Yeni ek iş teklifi: ${d.title.trim()}. Onayınızı bekliyor.`); ui.modal = null; save(); render(); toast('Teklif müşteriye gönderildi.'); },
-  person: d => { const pin = String(1000 + Math.floor(Math.random() * 9000)); db.users.push({ id: uid(), name: d.name.trim(), role: d.role, trade: d.role === 'worker' ? d.trade.trim() : '', phone: d.phone, pin }); ui.modal = null; save(); render(); toast(`${d.name.trim()} eklendi. Giriş kodu: ${pin}`); }
+  issue: (d, f) => { const t = db.tasks.find(x => x.id === f.dataset.id); const pid = t ? t.projectId : d.projectId; if (!pid) return toast('Sana atanmış proje yok.', 1); db.issues.push({ id: uid(), projectId: pid, userId: session, kind: d.kind || 'Sorun', text: (t ? t.title + ': ' : '') + d.text.trim(), at: Date.now(), done: false }); notify(admins(), `${me().name} ${(d.kind || 'sorun').toLocaleLowerCase('tr-TR')} bildirdi: ${d.text.trim().slice(0, 80)}`); ui.modal = null; save(); render(); toast('Mimara iletildi.'); },
+  pay: d => { db.payments.push({ id: uid(), projectId: ui.pid, title: d.title.trim(), amount: +d.amount, due: d.due, paid: false }); ui.modal = null; save(); render(); toast('Ödeme eklendi.'); },
+  change: d => { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, title: d.title.trim(), desc: d.desc, cost: +d.cost, days: +d.days || 0, status: 'pending', at: Date.now() }); notify(p.clientId, `Yeni ek iş teklifi: ${d.title.trim()}. Kararınızı bekliyor.`); ui.modal = null; save(); render(); toast('Teklif müşteriye gönderildi.'); },
+  person: d => { const pin = String(1000 + Math.floor(Math.random() * 9000)); db.users.push({ id: uid(), name: d.name.trim(), role: d.role, trade: d.role === 'worker' ? d.trade.trim() : '', phone: d.phone, pin }); ui.modal = null; ui.view = 'kisiler'; save(); render(); toast(`${d.name.trim()} eklendi. Giriş kodu: ${pin}`); }
 };
 
 function shrink(file) {
@@ -543,18 +634,25 @@ function shrink(file) {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a;
-  if (el.tagName === 'INPUT') { if (a === 'cl' || a === 'appr') A[a](el.dataset.id, el, e); return; }
+  if (el.tagName === 'INPUT' || el.tagName === 'SELECT') { if (a === 'cl' || a === 'appr') A[a](el.dataset.id, el, e); return; }
   if (a === 'bg') { if (e.target === el) A.close(); return; }
   if (A[a]) { e.preventDefault(); A[a](el.dataset.id, el, e); }
 });
 document.addEventListener('change', async e => {
-  if (e.target.dataset.a !== 'files') return;
-  for (const f of e.target.files) { try { ui.draft.push(await shrink(f)); } catch (err) { toast('Bu fotoğraf okunamadı.'); } }
-  const d = $('#draft'); if (d) d.innerHTML = ui.draft.map(s => `<img src="${esc(s)}" alt="Eklenen fotoğraf">`).join('');
+  const a = e.target.dataset?.a;
+  if (a === 'psel') { ui.pid = e.target.value; ui.tab = 'genel'; return go(); }
+  if (a !== 'files') return;
+  for (const f of e.target.files) { try { ui.draft.push(await shrink(f)); } catch (err) { toast('Bu fotoğraf okunamadı.', 1); } }
+  const d = $('#draft'); if (d) d.innerHTML = draftHtml();
   e.target.value = '';
 });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; const d = Object.fromEntries(new FormData(f)); F[f.dataset.f]?.(d, f); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.modal) A.close(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.modal) return A.close();
+  if (!me() && ui.pick && !e.target.closest('input,textarea')) {
+    if (/^[0-9]$/.test(e.key)) A.key(e.key); else if (e.key === 'Backspace') A.key('del');
+  }
+});
 
 render();
 try { if ('serviceWorker' in navigator && window.top === window.self && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
