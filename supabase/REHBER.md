@@ -84,6 +84,10 @@ Bir telefon kaybolursa ya da kod başkasının eline geçerse: **Kişiler → Ye
 
 ---
 
+## Teklifler bölümünü sonradan ekleme
+
+Sunucuyu **Teklifler bölümü gelmeden önce** kurduysanız bir kez şunu yapın: SQL Editor → New query → `teklifler.sql` dosyasının tamamını yapıştırın → **Run**. Mevcut verilere dokunmaz, iki kez çalıştırmak da zarar vermez. Yeni kurulumda gerek yok; `kurulum.sql` bunu zaten içerir.
+
 ## Bilmeniz gerekenler
 
 - **Ücretsiz katman:** Supabase'in ücretsiz planı küçük bir ofis için yeterlidir. 500 MB veritabanı ve 1 GB fotoğraf alanı verir; bu, yaklaşık 4–5 bin şantiye fotoğrafı eder.

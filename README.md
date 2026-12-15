@@ -82,6 +82,13 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - Ek iş teklifi gönderme
 - Kişi ekleme: 4 haneli giriş kodu otomatik verilir, **WhatsApp ile davet** gönderilir
 - Sorun ve malzeme taleplerini takip etme
+- **Teklifler (şantiye öncesi):** iş kalemleri, gidecek malzeme, metraj (m², m, adet…) ve malzemeyi kimin alacağı yazılır, ustalar davet edilir. Gelen fiyatlar kalem kalem yan yana karşılaştırılır, en düşükler yeşil gösterilir. Seçilen teklif kabul edilir, istenirse tek dokunuşla projeye görev olarak eklenir.
+
+### Teklifler kimde görünür
+- **Mimar:** bütün talepleri ve bütün fiyatları görür.
+- **Usta:** yalnızca davet edildiği talepleri ve **yalnızca kendi fiyatını** görür. Son günden sonra ya da talep kapanınca fiyatını değiştiremez.
+- **Müşteri:** teklif bölümünü hiç görmez.
+Sunucu modunda bu kurallar veritabanında uygulanır (RLS); toplam tutar da sunucuda hesaplanır.
 
 ### Genel
 - Türkçe arayüz, telefon öncelikli tasarım, açık ve koyu tema
@@ -173,6 +180,7 @@ Sunucu modunda:
 | `js/app.js` | Uygulamanın tamamı: veri modeli, roller, ekranlar, iş akışı |
 | `manifest.webmanifest`, `icon.svg`, `icons/` | Telefona kurulum: uygulama adı, simgeler (iPhone ve Android) |
 | `sw.js` | Çevrimdışı önbellek |
+| `supabase/teklifler.sql` | Daha önce kurulmuş sunucuya Teklifler bölümünü ekler |
 | `config.js` | Sunucu bağlantı ayarı (boşsa deneme modu) |
 | `vendor/supabase.js` | Supabase tarayıcı kütüphanesi (@supabase/supabase-js 2.119.2) |
 | `supabase/kurulum.sql` | Veritabanı kurulumu: tablolar, erişim kuralları, bildirimler, fotoğraf deposu |

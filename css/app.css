@@ -329,3 +329,44 @@ main{padding-bottom:110px}
 .howto{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .howto li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
 .howto .ico{width:38px;height:38px;border-radius:12px}
+
+/* teklifler */
+.lock{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);background:var(--panel2);border-radius:12px;padding:10px 12px}
+.lock svg.i{width:18px;height:18px;margin-top:1px;color:var(--blue)}
+.lrow{width:100%;justify-content:space-between;text-align:left;padding:14px 0;border-radius:0;box-shadow:none;height:auto;white-space:normal}
+.lrow>span{display:grid;gap:2px}
+.tstats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tstats>span{background:var(--panel2);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.tstats b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.tstats small{color:var(--mute);font-size:13px}
+.item{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.item>div:first-child{display:grid;gap:4px}
+.item .small{display:inline-flex;gap:6px;align-items:center}.item .small svg.i{width:16px;height:16px}
+.item .q{display:grid;justify-items:end;gap:6px;text-align:right;flex:none}
+.bid{display:grid;gap:14px;align-content:start}
+.bid.low,.bid.won{outline:2px solid var(--green);outline-offset:-2px}
+.list.mini>*{padding:6px 0;font-size:15px}.list.mini>*:first-child{padding-top:0}
+.note.soft{background:var(--panel2)}.note.soft svg.i{color:var(--mute)}
+.tbl{overflow-x:auto;margin:0 -4px;-webkit-overflow-scrolling:touch}
+.tbl table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
+.tbl thead th{font-size:13px;color:var(--mute);font-weight:600}
+.tbl th:first-child{text-align:left;white-space:normal;position:sticky;left:0;background:var(--panel);min-width:150px}
+.tbl tbody th{font-weight:600}
+.tbl small{display:block;color:var(--mute);font-size:12px;font-weight:500}
+.tbl td.best{color:var(--green);font-weight:700;background:var(--green-bg)}
+.tbl tfoot th,.tbl tfoot td{font-weight:800;border-bottom:0}
+fieldset.items{border:0;margin:0;padding:0;display:grid;gap:12px}
+fieldset.items legend{font-weight:700;font-size:17px;padding:0;margin-bottom:8px}
+div.items{display:grid;gap:12px}
+.itrow{display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.itrow input,.itrow select{background:var(--panel)}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:end}
+@media(max-width:600px){.irow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.irow label:nth-child(3){grid-column:1/3;grid-row:2}.irow button{grid-row:2;grid-column:3}}
+.bidlist{display:grid;gap:12px}
+.bitem{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:10px 16px;padding:14px;border-radius:14px;background:var(--panel2);align-items:end}
+.bitem>div{display:grid;gap:2px}
+.bitem input{background:var(--panel);font-size:18px;font-weight:700;text-align:right}
+.bitem .lt{grid-column:2;text-align:right;font-weight:700;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.bitem{grid-template-columns:minmax(0,1fr)}.bitem .lt{grid-column:1}}
+.btotal{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-radius:14px;background:var(--blue-bg);color:var(--blue);font-weight:600}
+.btotal b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}

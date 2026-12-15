@@ -13,6 +13,8 @@ const fd = s => s ? parse(s).toLocaleDateString('tr-TR', { day: 'numeric', month
 const fds = s => s ? parse(s).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : '—';
 const ft = ts => new Date(ts).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const tl = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(+n || 0);
+const tl2 = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(+n || 0);
+const UNITS = ['m²', 'm', 'm³', 'adet', 'takım', 'kg', 'gün', 'götürü'];
 const daysTo = s => Math.round((parse(s) - parse(today())) / 864e5);
 const pct = x => Math.round(x * 100);
 const TEMPLATE = [['Yıkım ve hazırlık', 10], ['Sıhhi tesisat', 15], ['Elektrik', 15], ['Sıva ve alçı', 15], ['Seramik ve zemin', 20], ['Boya', 10], ['Doğrama ve montaj', 10], ['Teslim ve temizlik', 5]];
@@ -39,7 +41,8 @@ function seed() {
     { id: 'u4', name: 'Hasan Yıldız', role: 'worker', trade: 'Elektrik', pin: '1111', phone: '0555 000 55 66' },
     { id: 'u5', name: 'Ali Çelik', role: 'worker', trade: 'Seramik', pin: '2222', phone: '0555 000 77 88' },
     { id: 'u6', name: 'Murat Şahin', role: 'worker', trade: 'Boya ve alçı', pin: '3333', phone: '0555 000 99 00' },
-    { id: 'u7', name: 'Kemal Aydın', role: 'worker', trade: 'Sıhhi tesisat', pin: '4444', phone: '0555 000 12 34' }];
+    { id: 'u7', name: 'Kemal Aydın', role: 'worker', trade: 'Sıhhi tesisat', pin: '4444', phone: '0555 000 12 34' },
+    { id: 'u8', name: 'Emre Koç', role: 'worker', trade: 'Seramik', pin: '5555', phone: '0555 000 56 78' }];
   const projects = [
     { id: 'p1', name: 'Yalıkavak Villa', clientId: 'u2', address: 'Yalıkavak, Bodrum', start: plus(-60), end: plus(45), budget: 2850000, note: 'Komple iç mekân yenileme' },
     { id: 'p2', name: 'Moda Daire', clientId: 'u3', address: 'Moda, Kadıköy', start: plus(-20), end: plus(70), budget: 1180000, note: '3+1 daire renovasyonu' }];
@@ -101,17 +104,41 @@ function seed() {
     { id: uid(), userId: 'u1', text: 'Hasan Yıldız "Aydınlatma tesisatı" işini bitirdi, onayınızı bekliyor.', at: now - 40 * H, read: false },
     { id: uid(), userId: 'u2', text: 'Yeni ek iş teklifi: Ana banyoya gömme rezervuar.', at: now - 30 * H, read: false },
     { id: uid(), userId: 'u5', text: 'Yeni görev: Mutfak tezgâh arası seramik (Yalıkavak Villa).', at: now - 60 * H, read: false }];
-  return { v: 1, settings: { approval: true }, users, projects, phases, tasks, payments, changes, messages, issues, logs, notes };
+  const { tenders, bids } = seedTenders(now, H);
+  notes.push({ id: uid(), userId: 'u6', text: 'Yeni teklif talebi: Moda Daire komple iç boya. Son gün ' + fds(plus(5)) + '.', at: now - 3 * H, read: false });
+  notes.push({ id: uid(), userId: 'u1', text: 'Emre Koç "Ofis katı zemin ve duvar seramiği" için teklif verdi: ' + tl(146760) + '.', at: now - 8 * H, read: false });
+  return { v: 1, settings: { approval: true }, users, projects, phases, tasks, payments, changes, messages, issues, logs, notes, tenders, bids };
+}
+function seedTenders(now = Date.now(), H = 36e5) {
+  const it = (name, material, qty, unit, supply) => ({ id: uid(), name, material, qty, unit, supply });
+  const pr = (t, arr) => Object.fromEntries(t.items.map((x, i) => [x.id, arr[i]]));
+  const t1 = { id: uid(), title: 'Ofis katı zemin ve duvar seramiği', projectId: null, site: 'Bodrum merkez · ticari ofis, 2. kat', trade: 'Seramik', desc: 'Mevcut zemin sökülmüş ve şap atılmış olacak. İşin 12 iş gününde bitmesi bekleniyor.', deadline: plus(3), status: 'open', awardedBid: null, at: now - 30 * H, invited: ['u5', 'u8'],
+    items: [it('Zemin seramiği döşeme', 'Porselen seramik 60×120, mat antrasit', 140, 'm²', 'ylcn'), it('Islak hacim duvar seramiği', 'Seramik 30×60, beyaz parlak', 48, 'm²', 'ylcn'), it('Süpürgelik', 'Seramik süpürgelik 8 cm', 95, 'm', 'ylcn'), it('Yapıştırıcı ve derz', 'C2TE yapıştırıcı, epoksi derz', 188, 'm²', 'usta')] };
+  const t2 = { id: uid(), title: 'Moda Daire komple iç boya', projectId: 'p2', site: '', trade: 'Boya ve alçı', desc: 'Tavan ve duvarlar. Mobilyalar odaların ortasında örtülü olacak.', deadline: plus(5), status: 'open', awardedBid: null, at: now - 3 * H, invited: ['u6'],
+    items: [it('Tavan boyası', 'Silikonlu tavan boyası, beyaz', 85, 'm²', 'ylcn'), it('Duvar boyası (2 kat)', 'Silikonlu iç cephe boyası, 2 renk', 240, 'm²', 'ylcn'), it('Saten alçı ve astar', 'Saten alçı, astar', 240, 'm²', 'usta')] };
+  const t3 = { id: uid(), title: 'Yalıkavak Villa elektrik tesisatı', projectId: 'p1', site: '', trade: 'Elektrik', desc: '', deadline: plus(-70), status: 'awarded', awardedBid: null, at: now - 75 * 24 * H, invited: ['u4'],
+    items: [it('Priz ve anahtar hatları', 'NYA 2,5 mm² kablo, buat', 46, 'adet', 'usta'), it('Aydınlatma hatları', 'NYA 1,5 mm² kablo', 38, 'adet', 'usta'), it('Sigorta panosu montajı', 'Pano ve sigortalar', 1, 'takım', 'ylcn')] };
+  const bids = [
+    { id: uid(), tenderId: t1.id, workerId: 'u5', prices: pr(t1, [650, 520, 180, 95]), days: 12, note: 'Derz rengi numuneyle seçilsin. İskele gerekmez.', status: 'submitted', at: now - 20 * H },
+    { id: uid(), tenderId: t1.id, workerId: 'u8', prices: pr(t1, [600, 560, 160, 110]), days: 14, note: 'Fiyata köşe profilleri dahil.', status: 'submitted', at: now - 8 * H },
+    { id: uid(), tenderId: t3.id, workerId: 'u4', prices: pr(t3, [850, 700, 9500]), days: 20, note: '', status: 'won', at: now - 72 * 24 * H }];
+  t3.awardedBid = bids[2].id;
+  return { tenders: [t1, t2, t3], bids };
 }
 
 /* ---------- depolama ---------- */
 const CFG = window.YLCN_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey);   // Supabase bilgileri girildiyse sunucu modu
 const CODE_LEN = LIVE ? 8 : 4;
-const blank = () => ({ v: 1, settings: { approval: true }, users: [], projects: [], phases: [], tasks: [], payments: [], changes: [], messages: [], issues: [], logs: [], notes: [] });
+const blank = () => ({ v: 1, settings: { approval: true }, users: [], projects: [], phases: [], tasks: [], payments: [], changes: [], messages: [], issues: [], logs: [], notes: [], tenders: [], bids: [] });
 let sb = null, db;
 if (LIVE) db = blank();
 else { try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 1) db = seed(); }
+if (!LIVE && !db.tenders) { // eski cihaz verisine teklif örneklerini ekle
+  if (!db.users.some(x => x.id === 'u8')) db.users.push({ id: 'u8', name: 'Emre Koç', role: 'worker', trade: 'Seramik', pin: '5555', phone: '0555 000 56 78' });
+  const has = ['u4', 'u5', 'u6'].every(id => db.users.some(x => x.id === id)) && ['p1', 'p2'].every(id => db.projects.some(x => x.id === id));
+  Object.assign(db, has ? seedTenders() : { tenders: [], bids: [] });
+}
 function save() {
   if (LIVE) return;
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -120,7 +147,7 @@ function save() {
 save();
 let session = null;
 if (!LIVE) try { session = localStorage.getItem(SKEY); } catch (e) { }
-const ui = { view: '', pid: null, tab: 'genel', modal: null, pick: null, filter: 'aktif', draft: [] };
+const ui = { view: '', pid: null, tid: null, tab: 'genel', modal: null, pick: null, filter: 'aktif', draft: [] };
 
 ui.lr = null; ui.pin = '';
 /* telefona kurulum */
@@ -166,7 +193,9 @@ const IC = {
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   share: '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M7 10H5.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H17"/>',
   more: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
-  del: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM17 10l-4 4M13 10l4 4"/>'
+  del: '<path d="M21 6H9l-6 6 6 6h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM17 10l-4 4M13 10l4 4"/>',
+  tag: '<path d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 const logo = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#2350d8"/><path d="M8 24V12.5l8-5 8 5V24M8 24h16M13 24v-6h6v6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
@@ -211,6 +240,18 @@ function steps(t) {
   const order = ['todo', 'doing', 'review', 'done'], i = order.indexOf(t.status);
   return `<ol class="steps ${t.status}" aria-label="Durum: ${ST[t.status]}">${order.map((s, j) => `<li class="${j < i ? 'past' : j === i ? 'now' : ''}"><i></i><span>${ST[s]}</span></li>`).join('')}</ol>`;
 }
+const tender = id => db.tenders.find(x => x.id === id);
+const bidsOf = tid => db.bids.filter(b => b.tenderId === tid);
+const myBid = tid => db.bids.find(b => b.tenderId === tid && b.workerId === session);
+const lineTotal = (it, b) => (+it.qty || 0) * (+(b.prices || {})[it.id] || 0);
+const bidTotal = (t, b) => t.items.reduce((a, it) => a + lineTotal(it, b), 0);
+const nf = n => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(+n || 0);
+const qtyTxt = it => `${nf(it.qty)} ${it.unit}`;
+const sumQty = t => { const m = {}; t.items.forEach(it => { m[it.unit] = (m[it.unit] || 0) + (+it.qty || 0); }); return Object.entries(m).map(([u, q]) => `${nf(q)} ${u}`).join(' · '); };
+const tSite = t => t.projectId && proj(t.projectId) ? proj(t.projectId).name + (t.site ? ' · ' + t.site : '') : (t.site || 'Şantiye öncesi');
+const tenderOpen = t => t.status === 'open' && !(t.deadline && daysTo(t.deadline) < 0);
+const TST = { open: ['doing', 'Teklif toplanıyor'], closed: ['review', 'Teklif alımı kapandı'], awarded: ['done', 'Usta seçildi'], cancelled: ['late', 'İptal'] };
+const lockNote = (t, x = '') => `<p class="lock"${x}>${ic('lock')}<span>${t}</span></p>`;
 const empty = (icon, text, extra = '') => `<div class="empty"><span class="ico grey">${ic(icon)}</span><p>${text}</p>${extra}</div>`;
 
 let bc = 0;
@@ -276,14 +317,16 @@ ${bldg(0.62)}
 function navFor(u) {
   if (u.role === 'admin') {
     const r = db.tasks.filter(t => t.status === 'review').length;
-    return [['panel', 'Panel', 'home', 0], ['projeler', 'Projeler', 'folder', 0], ['onaylar', 'Onaylar', 'checkc', r], ['kisiler', 'Kişiler', 'users', 0], ['ayarlar', 'Ayarlar', 'sliders', 0]].map(x => [...x, ui.view === x[0] || (x[0] === 'projeler' && ui.view === 'proje')]);
+    const tb = db.tenders.filter(t => t.status === 'open' && bidsOf(t.id).some(b => b.status === 'submitted')).length;
+    return [['panel', 'Panel', 'home', 0], ['projeler', 'Projeler', 'folder', 0], ['teklifler', 'Teklifler', 'tag', tb], ['onaylar', 'Onaylar', 'checkc', r], ['kisiler', 'Kişiler', 'users', 0], ['ayarlar', 'Ayarlar', 'sliders', 0]].map(x => [...x, ui.view === x[0] || (x[0] === 'projeler' && ui.view === 'proje') || (x[0] === 'teklifler' && ui.view === 'teklif')]);
   }
   if (u.role === 'client') {
     const pend = db.changes.filter(c => c.projectId === ui.pid && c.status === 'pending').length;
     return [['genel', 'Genel', 'home', 0], ['foto', 'Fotoğraflar', 'image', 0], ['odeme', 'Ödemeler', 'wallet', 0], ['ekis', 'Ek işler', 'file', pend], ['mesaj', 'Mesajlar', 'chat', 0]].map(x => [...x, ui.tab === x[0]]);
   }
   const mine = db.tasks.filter(t => t.workerId === u.id);
-  return [['aktif', 'Yapılacak', 'tool', mine.filter(t => t.status === 'todo' || t.status === 'doing').length], ['onay', 'Onayda', 'clock', 0], ['bitti', 'Biten', 'checkc', 0], ['talep', 'Bildir', 'alert', 0]].map(x => [...x, ui.filter === x[0]]);
+  const tw = db.tenders.filter(t => t.invited.includes(u.id) && tenderOpen(t) && !myBid(t.id)).length;
+  return [['aktif', 'Yapılacak', 'tool', mine.filter(t => t.status === 'todo' || t.status === 'doing').length], ['onay', 'Onayda', 'clock', 0], ['bitti', 'Biten', 'checkc', 0], ['teklif', 'Teklifler', 'tag', tw], ['talep', 'Bildir', 'alert', 0]].map(x => [...x, ui.filter === x[0]]);
 }
 function vTop(u) {
   const unread = db.notes.filter(n => n.userId === u.id && !n.read).length;
@@ -317,6 +360,7 @@ function vPanel() {
 ${rev.length ? `<div class="grid">${rev.slice(0, 2).map(aCard).join('')}</div>` : `<div class="card">${empty('checkc', 'Her şey onaylı. Usta bir işi bitirdiğinde burada görünecek.')}</div>`}</section>
 <div class="stack">
 <section class="card"><div class="head"><h2>Projeler</h2><button class="sm pri" data-a="m" data-id="project">${ic('plus')}Yeni</button></div><div class="list">${db.projects.map(p => { const pr = projProg(p.id), c = curPhase(p.id); return `<button class="ghost pcard" style="box-shadow:none;padding:14px 0;border-radius:0" data-a="open" data-id="${p.id}"><span class="row between"><b style="font-size:17px">${esc(p.name)}</b><b style="font-size:20px">%${pct(pr)}</b></span>${bar(pr)}<span class="small mute">${c ? esc(c.name) + ' aşamasında' : 'Tamamlandı'} · Teslim ${fds(p.end)}</span></button>`; }).join('')}</div></section>
+${vPanelTenders()}
 ${lateT.length ? `<section class="card"><div class="head"><h2>Gecikenler</h2></div><div class="list">${lateT.map(t => `<div class="row between"><span>${person(user(t.workerId), t.title)}</span>${due(t)}</div>`).join('')}</div></section>` : ''}
 <section class="card"><div class="head"><h2>Ustalardan gelen talepler</h2></div>${vIssues(open)}</section>
 </div></div>`;
@@ -435,6 +479,86 @@ function vSettings() {
 ${LIVE ? `<section class="card form"><h2>Sunucu</h2><p class="small mute">Uygulama ortak sunucuya bağlı. Herkes aynı veriyi görür, değişiklikler diğer telefonlara anında düşer.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button></div></section></div>` : `<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`}`;
 }
 
+/* ---------- teklifler (yalnızca mimar ve davet edilen ustalar görür) ---------- */
+function vPanelTenders() {
+  const ot = db.tenders.filter(t => t.status === 'open');
+  return `<section class="card"><div class="head"><h2>Teklifler</h2><button class="sm pri" data-a="m" data-id="tender">${ic('plus')}Yeni</button></div>${ot.length ? `<div class="list">${ot.map(t => { const n = bidsOf(t.id).filter(b => b.status === 'submitted').length; return `<button class="ghost lrow" data-a="tender" data-id="${t.id}"><span><b>${esc(t.title)}</b><span class="small mute">${n}/${t.invited.length} teklif geldi${t.deadline ? ' · son gün ' + fds(t.deadline) : ''}</span></span>${ic('next')}</button>`; }).join('')}</div>` : '<p class="mute small">Açık teklif talebi yok. Şantiye öncesi ustalardan fiyat toplamak için yeni talep açın.</p>'}</section>`;
+}
+function vTenders() {
+  const ts = db.tenders.slice().sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.at - a.at);
+  return `<div class="wrap sec"><div class="head"><div><h1>Teklifler</h1><p class="mute" style="margin-top:8px;max-width:62ch">Şantiye öncesi ustalardan fiyat toplayın: işi, gidecek malzemeyi ve metrajı yazın, ustaları davet edin, gelen teklifleri yan yana karşılaştırın.</p></div><button class="pri" data-a="m" data-id="tender">${ic('plus')}Yeni teklif talebi</button></div>
+${lockNote('Bu bölümü yalnızca siz ve davet ettiğiniz ustalar görür. Müşteriler görmez, ustalar birbirinin fiyatını göremez.', ' style="margin-top:16px;max-width:760px"')}</div>
+<div class="wrap grid">${ts.map(tCardAdmin).join('') || `<div class="card">${empty('tag', 'Henüz teklif talebi yok.', `<button class="pri" data-a="m" data-id="tender">${ic('plus')}İlk talebi oluştur</button>`)}</div>`}</div>`;
+}
+function tCardAdmin(t) {
+  const sub = bidsOf(t.id).filter(b => b.status !== 'declined'), low = sub.length ? Math.min(...sub.map(b => bidTotal(t, b))) : 0;
+  const win = t.status === 'awarded' ? db.bids.find(b => b.id === t.awardedBid) : null;
+  return `<button class="card pcard" data-a="tender" data-id="${t.id}">
+<span class="row between"><span class="chip ${TST[t.status][0]}">${TST[t.status][1]}</span>${t.deadline && t.status === 'open' ? `<span class="due${daysTo(t.deadline) < 0 ? ' late' : ''}">${ic('cal')}Son gün ${fds(t.deadline)}</span>` : ''}</span>
+<span><h2 style="font-size:20px">${esc(t.title)}</h2><span class="small mute">${esc(tSite(t))}${t.trade ? ' · ' + esc(t.trade) : ''}</span></span>
+<span class="small mute">${t.items.length} kalem · ${esc(sumQty(t))}</span>
+<span class="tstats"><span><b>${sub.length}/${t.invited.length}</b><small>teklif geldi</small></span><span><b>${win ? tl(bidTotal(t, win)) : sub.length ? tl(low) : '—'}</b><small>${win ? 'kabul edilen' : 'en düşük teklif'}</small></span></span>
+${win ? person(user(win.workerId), 'Seçilen usta') : ''}</button>`;
+}
+function vTender() {
+  const t = tender(ui.tid); if (!t) { ui.view = 'teklifler'; return vTenders(); }
+  const bs = bidsOf(t.id), sub = bs.filter(b => b.status !== 'declined').sort((a, b) => (b.status === 'won') - (a.status === 'won') || bidTotal(t, a) - bidTotal(t, b));
+  const low = sub.length ? Math.min(...sub.map(b => bidTotal(t, b))) : 0, many = sub.length > 1;
+  const minOf = it => { const v = sub.map(b => +(b.prices || {})[it.id]).filter(x => x > 0); return v.length ? Math.min(...v) : null; };
+  const stOf = w => { const b = bs.find(x => x.workerId === w.id); return !b ? ['', 'Bekleniyor'] : b.status === 'declined' ? ['late', 'Teklif vermiyor'] : b.status === 'won' ? ['done', 'Kazandı'] : ['doing', tl(bidTotal(t, b))]; };
+  return `<div class="wrap sec">
+<button class="sm ghost" style="margin:-6px 0 8px -10px" data-a="nav" data-id="teklifler">${ic('back')}Teklifler</button>
+<div class="head" style="align-items:flex-start"><div><span class="chip ${TST[t.status][0]}">${TST[t.status][1]}</span><h1 style="margin-top:12px">${esc(t.title)}</h1><p class="mute" style="margin-top:8px">${esc(tSite(t))}${t.trade ? ' · ' + esc(t.trade) : ''}${t.deadline ? ' · Son teklif günü ' + fd(t.deadline) : ''}</p></div>
+<div class="row">${t.status === 'open' ? `<button data-a="tstatus" data-id="${t.id}:closed">${ic('lock')}Teklif almayı kapat</button>` : ''}${t.status === 'closed' ? `<button data-a="tstatus" data-id="${t.id}:open">${ic('undo')}Yeniden aç</button>` : ''}${t.status === 'awarded' ? `<button data-a="tstatus" data-id="${t.id}:open">${ic('undo')}Kararı geri al</button>` : ''}<button data-a="m" data-id="tender:${t.id}">${ic('edit')}Düzenle</button></div></div>
+${t.desc ? `<p style="margin-top:14px;max-width:70ch">${esc(t.desc)}</p>` : ''}</div>
+<div class="wrap cols">
+<section class="card"><div class="head"><h2>İş kalemleri</h2><span class="small mute">${esc(sumQty(t))}</span></div>
+<div class="list">${t.items.map(it => `<div class="item"><div><b>${esc(it.name)}</b><span class="small mute">${ic('box')}${esc(it.material || 'Malzeme belirtilmedi')}</span></div><div class="q"><b>${esc(qtyTxt(it))}</b><span class="chip ${it.supply === 'ylcn' ? 'doing' : 'review'}">${it.supply === 'ylcn' ? 'Malzeme YLCN' : 'Malzeme ustadan'}</span></div></div>`).join('')}</div></section>
+<section class="card"><div class="head"><h2>Davet edilen ustalar</h2></div><div class="list">${t.invited.map(user).map(w => { const s = stOf(w); return `<div class="row between">${person(w, w.trade)}<span class="chip ${s[0]}">${esc(s[1])}</span></div>`; }).join('') || '<p class="mute">Usta davet edilmemiş.</p>'}</div>
+${lockNote('Ustalar yalnızca kendi teklifini görür. Müşteriler bu talebi görmez.', ' style="margin-top:16px"')}</section>
+</div>
+<div class="wrap sec"><div class="head"><h2>Gelen teklifler</h2>${many ? '<span class="small mute">Ucuzdan pahalıya</span>' : ''}</div>
+${sub.length ? `<div class="grid">${sub.map(b => bidCard(t, b, low, many)).join('')}</div>
+<section class="card" style="margin-top:18px"><div class="head"><h2>Kalem kalem karşılaştırma</h2><span class="small mute">Birim fiyat ve tutar${many ? ' · en düşük yeşil' : ''}</span></div><div class="tbl"><table><thead><tr><th scope="col">Kalem</th><th scope="col">Miktar</th>${sub.map(b => `<th scope="col">${esc(user(b.workerId).name)}</th>`).join('')}</tr></thead><tbody>${t.items.map(it => { const mn = minOf(it); return `<tr><th scope="row">${esc(it.name)}<small>${esc(it.material || '')}</small></th><td>${esc(qtyTxt(it))}</td>${sub.map(b => { const v = +(b.prices || {})[it.id] || 0; return `<td class="${many && v && v === mn ? 'best' : ''}">${v ? `${tl2(v)}<small>${tl(v * (+it.qty || 0))}</small>` : '—'}</td>`; }).join('')}</tr>`; }).join('')}</tbody><tfoot><tr><th scope="row">Toplam</th><td></td>${sub.map(b => `<td class="${many && bidTotal(t, b) === low ? 'best' : ''}">${tl(bidTotal(t, b))}</td>`).join('')}</tr><tr><th scope="row">İş süresi</th><td></td>${sub.map(b => `<td>${b.days ? b.days + ' gün' : '—'}</td>`).join('')}</tr></tfoot></table></div></section>`
+  : `<div class="card">${empty('clock', 'Henüz teklif gelmedi. Ustalar teklif verdikçe burada sıralanır.')}</div>`}</div>`;
+}
+function bidCard(t, b, low, many) {
+  const tot = bidTotal(t, b), w = user(b.workerId), won = b.status === 'won', miss = t.items.filter(it => !(+(b.prices || {})[it.id] > 0)).length;
+  const badge = won ? '<span class="chip done">Kabul edildi</span>' : !many ? '' : tot === low ? '<span class="chip done">En uygun fiyat</span>' : `<span class="chip">+%${Math.round((tot / (low || 1) - 1) * 100)}</span>`;
+  return `<article class="card bid${won ? ' won' : many && tot === low && t.status !== 'awarded' ? ' low' : ''}">
+<div class="row between" style="align-items:flex-start">${person(w, (w.trade ? w.trade + ' · ' : '') + ft(b.at))}${badge}</div>
+<div class="paysum" style="grid-template-columns:1fr 1fr;margin:0"><div><b>${tl(tot)}</b><span>Toplam teklif</span></div><div><b>${b.days ? b.days + ' gün' : '—'}</b><span>İş süresi</span></div></div>
+<div class="list mini">${t.items.map(it => { const v = +(b.prices || {})[it.id] || 0; return `<div class="row between"><span>${esc(it.name)}</span><span class="mute">${v ? tl2(v) + ' / ' + esc(it.unit) : 'fiyat yok'}</span></div>`; }).join('')}</div>
+${miss ? `<p class="note">${ic('alert')}<span>${miss} kaleme fiyat yazmamış.</span></p>` : ''}
+${b.note ? `<p class="note soft">${ic('chat')}<span>${esc(b.note)}</span></p>` : ''}
+${t.status !== 'awarded' ? `<button class="ok lg" data-a="m" data-id="award:${b.id}">${ic('check')}Bu teklifi kabul et</button>` : won && t.projectId && proj(t.projectId) ? `<button class="lg" data-a="m" data-id="tendertask:${t.id}">${ic('tool')}Projeye görev olarak ekle</button>` : ''}
+</article>`;
+}
+function wTenderState(t) {
+  const b = myBid(t.id);
+  if (t.status === 'awarded') return b && b.status === 'won' ? ['done', 'Teklifin kabul edildi'] : ['', 'Başka teklif seçildi'];
+  if (b && b.status === 'declined') return ['', 'Teklif vermedin'];
+  if (b) return ['doing', 'Teklifin gönderildi · ' + tl(bidTotal(t, b))];
+  if (!tenderOpen(t)) return ['', 'Teklif süresi doldu'];
+  return ['review', 'Teklifini bekliyor'];
+}
+function vWorkerTenders(u) {
+  const ts = db.tenders.filter(t => t.invited.includes(u.id) && t.status !== 'cancelled').sort((a, b) => (tenderOpen(b) - tenderOpen(a)) || b.at - a.at);
+  return `<div class="wrap sec"><h1>Teklifler</h1><p class="mute" style="margin-top:8px">Mimarın senden fiyat istediği işler. Her kaleme birim fiyatını yaz, toplam kendiliğinden hesaplanır.</p>${lockNote('Fiyatını yalnızca mimar görür. Diğer ustalar ve müşteriler göremez.', ' style="margin-top:14px;max-width:640px"')}</div>
+<div class="wrap grid">${ts.map(tCardWorker).join('') || `<div class="card">${empty('tag', 'Şu an senden teklif istenen iş yok.')}</div>`}</div>`;
+}
+function tCardWorker(t) {
+  const s = wTenderState(t), b = myBid(t.id), can = tenderOpen(t), has = b && b.status !== 'declined';
+  return `<article class="card tcard"><div class="top2"><span>${esc(tSite(t))}</span>${t.deadline && can ? `<span class="due${daysTo(t.deadline) <= 1 ? ' soon' : ''}">${ic('cal')}Son gün ${fds(t.deadline)}</span>` : ''}</div>
+<h3>${esc(t.title)}</h3><div><span class="chip ${s[0]}">${esc(s[1])}</span></div>
+<div class="list mini">${t.items.map(it => `<div class="row between"><span>${esc(it.name)}</span><b>${esc(qtyTxt(it))}</b></div>`).join('')}</div>
+${can ? `<button class="${has ? '' : 'pri '}lg" data-a="m" data-id="bid:${t.id}">${ic(has ? 'edit' : 'tag')}${has ? 'Teklifi güncelle' : 'Teklif ver'}</button>` : `<button class="lg" data-a="m" data-id="bid:${t.id}">Detay</button>`}</article>`;
+}
+const newItem = () => ({ id: uid(), name: '', material: '', qty: '', unit: 'm²', supply: 'ylcn' });
+const itemRow = it => `<div class="itrow"><input type="hidden" name="it_id" value="${esc(it.id)}">
+<div class="two"><label>İş kalemi<input name="it_name" required maxlength="200" value="${esc(it.name)}" placeholder="Örn. Zemin seramiği döşeme"></label><label>Gidecek malzeme<input name="it_mat" maxlength="300" value="${esc(it.material)}" placeholder="Örn. 60×120 porselen, mat gri"></label></div>
+<div class="irow"><label>Miktar<input name="it_qty" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]*[.,]?[0-9]{0,2}" title="Örn. 140 ya da 12,5" required value="${esc(String(it.qty).replace('.', ','))}" placeholder="0"></label><label>Birim<select name="it_unit">${UNITS.map(x => opt(x, x, it.unit)).join('')}</select></label><label>Malzemeyi kim alır<select name="it_sup">${opt('ylcn', 'YLCN alır', it.supply)}${opt('usta', 'Usta (fiyata dahil)', it.supply)}</select></label><button type="button" class="ghost iconbtn" data-a="rmrow" aria-label="Kalemi sil">${ic('trash')}</button></div></div>`;
+
 /* ---------- usta ---------- */
 function vWorker(u) {
   const mine = db.tasks.filter(t => t.workerId === u.id), f = ui.filter;
@@ -464,7 +588,7 @@ function vModal(u) {
   const workers = db.users.filter(x => x.role === 'worker'), clients = db.users.filter(x => x.role === 'client');
   if (k === 'notes') {
     const ns = db.notes.filter(n => n.userId === u.id).sort((a, b) => b.at - a.at).slice(0, 30);
-    return sheet('Bildirimler', ns.length ? `<div class="list">${ns.map(n => `<div class="feed${n.read ? '' : ' unread'}"><span class="ico ${/onaylandı|tamamlandı|alındı/.test(n.text) ? 'green' : /düzeltme|bildirdi/.test(n.text) ? 'amber' : ''}">${ic(/onaylandı|tamamlandı/.test(n.text) ? 'check' : /ödeme/.test(n.text) ? 'wallet' : /ek iş/i.test(n.text) ? 'file' : /görev/i.test(n.text) ? 'tool' : 'bell')}</span><div><p>${esc(n.text)}</p><span class="small mute">${ft(n.at)}</span></div></div>`).join('')}</div>` : empty('bell', 'Bildirim yok.'));
+    return sheet('Bildirimler', ns.length ? `<div class="list">${ns.map(n => `<div class="feed${n.read ? '' : ' unread'}"><span class="ico ${/onaylandı|tamamlandı|alındı/.test(n.text) ? 'green' : /düzeltme|bildirdi/.test(n.text) ? 'amber' : ''}">${ic(/onaylandı|tamamlandı/.test(n.text) ? 'check' : /ödeme/.test(n.text) ? 'wallet' : /ek iş/i.test(n.text) ? 'file' : /teklif/i.test(n.text) ? 'tag' : /görev/i.test(n.text) ? 'tool' : 'bell')}</span><div><p>${esc(n.text)}</p><span class="small mute">${ft(n.at)}</span></div></div>`).join('')}</div>` : empty('bell', 'Bildirim yok.'));
   }
   if (k === 'photo') {
     const j = id.lastIndexOf(':'), t = db.tasks.find(x => x.id === id.slice(0, j)), n = +id.slice(j + 1);
@@ -495,13 +619,7 @@ ${id ? '' : '<label class="check"><input type="checkbox" name="tpl" checked> Haz
     const [tid, fid] = id.split(':');
     const p = proj(ui.pid), fs = phasesOf(ui.pid);
     const t = db.tasks.find(x => x.id === tid) || { title: '', phaseId: fid || curPhase(ui.pid)?.id || fs[0]?.id, workerId: workers[0]?.id, due: plus(7), size: 2, desc: '', checklist: [] };
-    return sheet(tid ? 'Görevi düzenle' : 'Yeni görev', `<form class="form" data-f="task" data-id="${esc(tid || '')}"><p class="mute small">${esc(p.name)}</p>
-<label for="tt">Yapılacak iş<input id="tt" name="title" required value="${esc(t.title)}" placeholder="Örn. Mutfak tezgâh arası seramik"></label>
-<div class="two"><label for="tw">Usta<select id="tw" name="workerId">${workers.map(w => opt(w.id, w.name + (w.trade ? ' · ' + w.trade : ''), t.workerId)).join('')}</select></label><label for="td">Termin<input id="td" type="date" name="due" value="${esc(t.due)}" required></label></div>
-<div class="two"><label for="tf">Aşama<select id="tf" name="phaseId">${fs.map(f => opt(f.id, f.name, t.phaseId)).join('')}</select></label><label for="tz">İşin büyüklüğü<select id="tz" name="size">${[[1, 'Küçük'], [2, 'Orta'], [3, 'Büyük']].map(([v, l]) => opt(String(v), l, String(t.size))).join('')}</select></label></div>
-<label for="tx">Açıklama (isteğe bağlı)<textarea id="tx" name="desc" placeholder="Ustanın bilmesi gerekenler">${esc(t.desc)}</textarea></label>
-<label for="tc">Adımlar (her satıra bir adım)<textarea id="tc" name="checklist" placeholder="Temiz su hattı&#10;Atık su hattı&#10;Basınç testi">${esc(t.checklist.map(x => x.t).join('\n'))}</textarea></label>
-<button class="pri lg">${ic('check')}${tid ? 'Kaydet' : 'Ustaya gönder'}</button>${tid ? `<button type="button" class="danger ghost" data-a="deltask" data-id="${esc(tid)}">${ic('trash')}Görevi sil</button>` : ''}</form>`);
+    return taskForm(tid, t, workers);
   }
   if (k === 'reject') {
     const t = db.tasks.find(x => x.id === id);
@@ -540,6 +658,42 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
     const and = `<section class="card form" style="box-shadow:none"><h3>Android</h3><ol class="howto"><li><span class="ico">${ic('more')}</span><span><b>Chrome</b> ile açın ve sağ üstteki <b>⋮</b> menüsüne dokunun.</span></li><li><span class="ico">${ic('phone')}</span><span><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>'yi seçin.</span></li><li><span class="ico">${ic('check')}</span><span><b>Yükle</b>'ye dokunun. YLCN uygulama listenizde.</span></li></ol></section>`;
     return sheet('Telefona kur', `<p class="mute">Kurulunca YLCN simgesiyle ana ekrandan açılır, tam ekran çalışır, internet zayıfken bile açılır.</p>${isIOS ? ios + and : and + ios}`);
   }
+  if (k === 'tender') {
+    const t = tender(id) || { title: '', projectId: '', site: '', trade: '', desc: '', deadline: plus(5), items: [newItem()], invited: [] };
+    const hasBids = id && bidsOf(id).some(b => b.status === 'submitted');
+    return sheet(id ? 'Teklif talebini düzenle' : 'Yeni teklif talebi', `<form class="form" data-f="tender" data-id="${esc(id)}">
+<label for="tn">İşin adı<input id="tn" name="title" required maxlength="200" value="${esc(t.title)}" placeholder="Örn. Ofis katı zemin ve duvar seramiği"></label>
+<div class="two"><label for="tp">Proje<select id="tp" name="projectId"><option value="">Henüz proje yok (şantiye öncesi)</option>${db.projects.map(p => opt(p.id, p.name, t.projectId || '')).join('')}</select></label><label for="ts">Yer / adres<input id="ts" name="site" maxlength="300" value="${esc(t.site)}" placeholder="Örn. Bodrum merkez, ticari ofis"></label></div>
+<div class="two"><label for="tr">Uzmanlık<input id="tr" name="trade" maxlength="100" value="${esc(t.trade)}" list="trades" placeholder="Örn. Seramik"><datalist id="trades">${[...new Set(workers.map(w => w.trade).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></label><label for="tdl">Son teklif günü<input id="tdl" type="date" name="deadline" value="${esc(t.deadline || '')}"></label></div>
+<label for="tdx">Açıklama (isteğe bağlı)<textarea id="tdx" name="desc" maxlength="4000" placeholder="Örn. Mevcut zemin sökülmüş olacak. İşin 12 iş gününde bitmesi bekleniyor.">${esc(t.desc)}</textarea></label>
+<fieldset class="items"><legend>İş kalemleri</legend><p class="small mute">Her kalem için yapılacak işi, gidecek malzemeyi ve metrajı yazın. Ustalar her kaleme birim fiyat verir.</p><div id="items" class="items">${t.items.map(itemRow).join('')}</div><div><button type="button" class="sm" data-a="addrow">${ic('plus')}Kalem ekle</button></div>${hasBids ? `<p class="note">${ic('alert')}<span>Bu talebe teklif gelmiş. Kalem eklerseniz ustaların yeni kalemlere de fiyat yazması gerekir.</span></p>` : ''}</fieldset>
+<fieldset class="items"><legend>Teklif istenecek ustalar</legend><div class="two">${workers.map(w => `<label class="check"><input type="checkbox" name="inv" value="${w.id}" ${t.invited.includes(w.id) ? 'checked' : ''}> <span>${esc(w.name)}${w.trade ? `<br><span class="small mute">${esc(w.trade)}</span>` : ''}</span></label>`).join('') || '<p class="mute small">Önce Kişiler bölümünden usta ekleyin.</p>'}</div></fieldset>
+${lockNote('Müşteriler bu talebi görmez. Her usta yalnızca kendi teklifini görür.')}
+<button class="pri lg">${ic('send')}${id ? 'Kaydet' : 'Ustalara gönder'}</button>${id ? `<button type="button" class="danger ghost" data-a="deltender" data-id="${esc(id)}">${ic('trash')}Talebi sil</button>` : ''}</form>`, true);
+  }
+  if (k === 'bid') {
+    const t = tender(id); if (!t) return '';
+    const mb = myBid(t.id), b = mb || { prices: {}, days: '', note: '' }, can = tenderOpen(t), has = mb && mb.status !== 'declined';
+    return sheet(t.title, `<form class="form" data-f="bid" data-id="${t.id}">
+<p class="mute">${esc(tSite(t))}${t.deadline ? ' · Son teklif günü ' + fd(t.deadline) : ''}</p>${t.desc ? `<p>${esc(t.desc)}</p>` : ''}
+<div class="bidlist">${t.items.map(it => `<div class="bitem"><div><b>${esc(it.name)}</b><span class="small mute">${esc(it.material || '')}</span><span class="row" style="gap:6px;margin-top:6px"><span class="chip">${esc(qtyTxt(it))}</span><span class="chip ${it.supply === 'ylcn' ? 'doing' : 'review'}">${it.supply === 'ylcn' ? 'Malzemeyi YLCN alır' : 'Malzeme senden, fiyata dahil'}</span></span></div>
+<label>Birim fiyat (₺ / ${esc(it.unit)})<input name="p_${esc(it.id)}" data-bp="${esc(it.qty)}" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]*[.,]?[0-9]{0,2}" title="Örn. 145,50" value="${b.prices[it.id] != null ? esc(String(b.prices[it.id]).replace('.', ',')) : ''}" placeholder="0"${can ? '' : ' disabled'}></label><span class="lt" data-lt>${tl(lineTotal(it, b))}</span></div>`).join('')}</div>
+<div class="btotal"><span>Toplam teklifin</span><b id="bidtotal">${tl(bidTotal(t, b))}</b></div>
+<label for="bd">İş süresi (gün)<input id="bd" name="days" type="number" min="0" max="3650" inputmode="numeric" value="${esc(b.days || '')}" placeholder="Örn. 12"${can ? '' : ' disabled'}></label>
+<label for="bn">Not (isteğe bağlı)<textarea id="bn" name="note" maxlength="2000" placeholder="Örn. Fiyata yapıştırıcı ve derz dahil, iskele hariç."${can ? '' : ' disabled'}>${esc(b.note || '')}</textarea></label>
+${lockNote('Fiyatını yalnızca mimar görür.')}
+${can ? `<button class="pri lg">${ic('send')}${has ? 'Teklifi güncelle' : 'Teklifi gönder'}</button>${mb && mb.status === 'declined' ? '' : `<button type="button" class="ghost" data-a="declinebid" data-id="${t.id}">Bu işe teklif vermeyeceğim</button>`}` : `<p class="note">${ic('clock')}<span>Bu iş için teklif alımı kapandı.</span></p>`}</form>`, true);
+  }
+  if (k === 'award') {
+    const b = db.bids.find(x => x.id === id); if (!b) return '';
+    const t = tender(b.tenderId), others = bidsOf(t.id).filter(x => x.status === 'submitted' && x.id !== b.id).length;
+    return sheet('Teklifi kabul et', `${person(user(b.workerId), user(b.workerId).trade)}<div class="paysum" style="grid-template-columns:1fr 1fr;margin:0"><div><b>${tl(bidTotal(t, b))}</b><span>Toplam teklif</span></div><div><b>${b.days ? b.days + ' gün' : '—'}</b><span>İş süresi</span></div></div><p>“${esc(t.title)}” işi için bu teklif kabul edilsin mi? Ustaya bildirim gider.${others ? ` Diğer ${others} ustaya “başka teklif seçildi” bildirimi gider; fiyatlar kimseyle paylaşılmaz.` : ''}</p><div class="row"><button class="ok" data-a="award" data-id="${b.id}">${ic('check')}Kabul et</button><button data-a="close">Vazgeç</button></div>`);
+  }
+  if (k === 'tendertask') {
+    const t = tender(id), b = t && db.bids.find(x => x.id === t.awardedBid); if (!t || !b || !proj(t.projectId)) return '';
+    ui.pid = t.projectId;
+    return taskForm('', { title: t.title, phaseId: curPhase(t.projectId)?.id || phasesOf(t.projectId)[0]?.id, workerId: b.workerId, due: plus(Math.max(7, b.days || 7)), size: 3, desc: [t.desc, `Kabul edilen teklif: ${tl(bidTotal(t, b))}${b.days ? ', ' + b.days + ' gün' : ''}.`].filter(Boolean).join('\n'), checklist: t.items.map(it => ({ t: `${it.name} (${qtyTxt(it)})`, d: false })) }, workers);
+  }
   if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" inputmode="numeric" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri lg">${ic('check')}Kaydet</button></form>`);
   if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required placeholder="Örn. Balkona deck kaplama"></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" inputmode="numeric" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" inputmode="numeric" value="0"></label></div><p class="small mute">Müşteriye bildirim gider. Onaylarsa tutar hesaba eklenir.</p><button class="pri lg">${ic('send')}Müşteriye gönder</button></form>`);
   if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:600;margin-bottom:8px">Rolü</legend><div class="two">${[['worker', 'Usta', 'tool'], ['client', 'Müşteri', 'home'], ['admin', 'Ofis', 'building']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="role" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset><div class="two"><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label><label for="up">Telefon<input id="up" name="phone" type="tel" inputmode="tel"></label></div><p class="small mute">${CODE_LEN} haneli giriş kodu otomatik verilir. Sonra WhatsApp ile davet gönderebilirsiniz.</p><button class="pri lg">${ic('plus')}Ekle</button></form>`);
@@ -547,6 +701,16 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
   if (k === 'deluser') return sheet('Kişiyi kaldır', `${person(user(id))}<p>Bu kişi uygulamadan kaldırılsın mı? Geçmiş kayıtlar silinmez.</p><div class="row"><button class="pri" data-a="deluser" data-id="${esc(id)}">${ic('trash')}Kaldır</button><button data-a="close">Vazgeç</button></div>`);
   if (k === 'reset') return sheet('Örnek verilere dön', `<p>Yaptığınız tüm değişiklikler silinip örnek veriler yüklenecek.</p><div class="row"><button class="pri" data-a="reset">${ic('undo')}Sıfırla</button><button data-a="close">Vazgeç</button></div>`);
   return '';
+}
+function taskForm(tid, t, workers) {
+  const p = proj(ui.pid), fs = phasesOf(ui.pid);
+  return sheet(tid ? 'Görevi düzenle' : 'Yeni görev', `<form class="form" data-f="task" data-id="${esc(tid || '')}"><p class="mute small">${esc(p.name)}</p>
+<label for="tt">Yapılacak iş<input id="tt" name="title" required value="${esc(t.title)}" placeholder="Örn. Mutfak tezgâh arası seramik"></label>
+<div class="two"><label for="tw">Usta<select id="tw" name="workerId">${workers.map(w => opt(w.id, w.name + (w.trade ? ' · ' + w.trade : ''), t.workerId)).join('')}</select></label><label for="td">Termin<input id="td" type="date" name="due" value="${esc(t.due)}" required></label></div>
+<div class="two"><label for="tf">Aşama<select id="tf" name="phaseId">${fs.map(f => opt(f.id, f.name, t.phaseId)).join('')}</select></label><label for="tz">İşin büyüklüğü<select id="tz" name="size">${[[1, 'Küçük'], [2, 'Orta'], [3, 'Büyük']].map(([v, l]) => opt(String(v), l, String(t.size))).join('')}</select></label></div>
+<label for="tx">Açıklama (isteğe bağlı)<textarea id="tx" name="desc" placeholder="Ustanın bilmesi gerekenler">${esc(t.desc)}</textarea></label>
+<label for="tc">Adımlar (her satıra bir adım)<textarea id="tc" name="checklist" placeholder="Temiz su hattı&#10;Atık su hattı&#10;Basınç testi">${esc(t.checklist.map(x => x.t).join('\n'))}</textarea></label>
+<button class="pri lg">${ic('check')}${tid ? 'Kaydet' : 'Ustaya gönder'}</button>${tid ? `<button type="button" class="danger ghost" data-a="deltask" data-id="${esc(tid)}">${ic('trash')}Görevi sil</button>` : ''}</form>`);
 }
 const draftHtml = () => ui.draft.map((s, i) => `<div><img src="${esc(s)}" alt="Eklenen fotoğraf ${i + 1}"><button type="button" class="rm" data-a="rmdraft" data-id="${i}" aria-label="Fotoğrafı çıkar">${ic('x')}</button></div>`).join('');
 
@@ -558,9 +722,9 @@ function route(u) {
     if (!ui.pid) return `<div class="wrap sec"><h1>Hoş geldiniz</h1><div class="card" style="margin-top:16px">${empty('home', 'Size atanmış bir proje henüz yok.')}</div></div>`;
     return vProject(u);
   }
-  if (u.role === 'worker') return vWorker(u);
+  if (u.role === 'worker') return ui.filter === 'teklif' ? vWorkerTenders(u) : vWorker(u);
   if (!ui.view) ui.view = 'panel';
-  return ({ panel: vPanel, projeler: vProjects, proje: vProject, onaylar: vApprovals, kisiler: vPeople, ayarlar: vSettings }[ui.view] || vPanel)(u);
+  return ({ panel: vPanel, projeler: vProjects, proje: vProject, teklifler: vTenders, teklif: vTender, onaylar: vApprovals, kisiler: vPeople, ayarlar: vSettings }[ui.view] || vPanel)(u);
 }
 function render() {
   const u = me(), app = $('#app');
@@ -599,7 +763,7 @@ const demoApi = {
   async delUser(id) { db.users = db.users.filter(u => u.id !== id); },
   async delTask(id) { db.tasks = db.tasks.filter(t => t.id !== id); },
   async delPhase(id) { db.phases = db.phases.filter(f => f.id !== id); db.tasks = db.tasks.filter(t => t.phaseId !== id); },
-  async delProject(id) { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); },
+  async delProject(id) { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); db.tenders.forEach(t => { if (t.projectId === id) t.projectId = null; }); },
   async readNotes() { db.notes.forEach(n => { if (n.userId === session) n.read = true; }); },
   async message(pid, text) { db.messages.push({ id: uid(), projectId: pid, userId: session, text, at: Date.now() }); notify(me().role === 'client' ? admins() : proj(pid).clientId, `${me().name}: ${text.slice(0, 80)}`); },
   async saveProject(id, v, tpl) {
@@ -626,6 +790,28 @@ const demoApi = {
   async change(v) { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, status: 'pending', at: Date.now(), ...v }); notify(p.clientId, `Yeni ek iş teklifi: ${v.title}. Kararınızı bekliyor.`); },
   async person(v) { const pin = String(1000 + Math.floor(Math.random() * 9000)); db.users.push({ id: uid(), pin, ...v }); return pin; },
   async newCode(id) { const u = db.users.find(x => x.id === id); u.pin = String(1000 + Math.floor(Math.random() * 9000)); return u.pin; },
+  async saveTender(id, v) {
+    let t = tender(id); const was = t ? t.invited.slice() : [];
+    if (t) Object.assign(t, v); else { t = { id: uid(), status: 'open', awardedBid: null, at: Date.now(), ...v }; db.tenders.push(t); }
+    notify(v.invited.filter(w => !was.includes(w)), `Yeni teklif talebi: ${t.title}.${t.deadline ? ' Son gün ' + fds(t.deadline) + '.' : ''}`);
+    return t.id;
+  },
+  async tenderStatus(id, st) {
+    const t = tender(id); t.status = st; t.awardedBid = null;
+    bidsOf(id).forEach(b => { if (b.status === 'won' || b.status === 'lost') b.status = 'submitted'; });
+  },
+  async award(bidId) {
+    const b = db.bids.find(x => x.id === bidId), t = tender(b.tenderId); t.status = 'awarded'; t.awardedBid = bidId;
+    bidsOf(t.id).filter(x => x.status !== 'declined').forEach(x => { x.status = x.id === bidId ? 'won' : 'lost'; notify(x.workerId, x.id === bidId ? `Teklifin kabul edildi: ${t.title}. Eline sağlık!` : `${t.title} için başka bir teklif seçildi. Teklifin için teşekkürler.`); });
+  },
+  async delTender(id) { db.tenders = db.tenders.filter(t => t.id !== id); db.bids = db.bids.filter(b => b.tenderId !== id); },
+  async bid(tid, v) {
+    const t = tender(tid); if (!tenderOpen(t)) throw new Error('Bu iş için teklif alımı kapandı.');
+    let b = myBid(tid);
+    if (!b) { b = { id: uid(), tenderId: tid, workerId: session, prices: {}, days: 0, note: '', status: 'submitted', at: Date.now() }; db.bids.push(b); }
+    if (v.decline) b.status = 'declined'; else Object.assign(b, { prices: v.prices, days: v.days, note: v.note, status: 'submitted', at: Date.now() });
+    notify(admins(), v.decline ? `${me().name} "${t.title}" için teklif vermeyeceğini bildirdi.` : `${me().name} "${t.title}" için teklif verdi: ${tl(bidTotal(t, b))}.`);
+  },
   async reset() { db = seed(); }
 };
 
@@ -635,8 +821,8 @@ const ms = s => s ? Date.parse(s) : null;
 const upd = (t, id, v) => sb.from(t).update(v).eq('id', id);
 async function loadAll() {
   const q = t => sb.from(t).select('*');
-  const r = await Promise.all([sb.rpc('people'), q('projects').order('created_at'), q('phases').order('position').order('start_date'), q('tasks').order('created_at'), q('payments').order('due'), q('changes'), q('messages').order('created_at'), q('logs').order('created_at', { ascending: false }).limit(200), q('issues'), q('notes').order('created_at', { ascending: false }).limit(60), q('settings')]);
-  const [pe, pr, ph, ta, pa, ch, me_, lo, is, no, se] = r.map(ok);
+  const r = await Promise.all([sb.rpc('people'), q('projects').order('created_at'), q('phases').order('position').order('start_date'), q('tasks').order('created_at'), q('payments').order('due'), q('changes'), q('messages').order('created_at'), q('logs').order('created_at', { ascending: false }).limit(200), q('issues'), q('notes').order('created_at', { ascending: false }).limit(60), q('settings'), q('tenders').order('created_at', { ascending: false }), q('tender_invites'), q('bids')]);
+  const [pe, pr, ph, ta, pa, ch, me_, lo, is, no, se, te, iv, bi] = r.map(ok);
   db = {
     v: 1, settings: { approval: se[0]?.approval ?? true },
     users: pe.map(u => ({ id: u.id, name: u.name, role: u.role, trade: u.trade || '', phone: u.phone || '', pin: u.code || '' })),
@@ -648,7 +834,9 @@ async function loadAll() {
     messages: me_.map(m => ({ id: m.id, projectId: m.project_id, userId: m.user_id, text: m.text, at: ms(m.created_at) })),
     logs: lo.map(l => ({ id: l.id, projectId: l.project_id, text: l.text, at: ms(l.created_at) })),
     issues: is.map(i => ({ id: i.id, projectId: i.project_id, userId: i.user_id, kind: i.kind, text: i.text, done: i.done, at: ms(i.created_at) })),
-    notes: no.map(n => ({ id: n.id, userId: n.user_id, text: n.text, read: n.read, at: ms(n.created_at) }))
+    notes: no.map(n => ({ id: n.id, userId: n.user_id, text: n.text, read: n.read, at: ms(n.created_at) })),
+    tenders: te.map(t => ({ id: t.id, title: t.title, projectId: t.project_id, site: t.site, trade: t.trade, desc: t.descr, items: Array.isArray(t.items) ? t.items : [], deadline: t.deadline, status: t.status, awardedBid: t.awarded_bid, at: ms(t.created_at), invited: iv.filter(x => x.tender_id === t.id).map(x => x.worker_id) })),
+    bids: bi.map(b => ({ id: b.id, tenderId: b.tender_id, workerId: b.worker_id, prices: b.prices || {}, days: b.days, note: b.note, status: b.status, at: ms(b.updated_at || b.created_at) }))
   };
 }
 async function uploadPhoto(taskId, dataUrl) {
@@ -706,6 +894,22 @@ const liveApi = {
   async change(v) { ok(await sb.from('changes').insert({ project_id: ui.pid, title: v.title, descr: v.desc || '', cost: v.cost, days: v.days })); },
   async person(v) { return ok(await sb.rpc('add_person', { p_name: v.name, p_role: v.role, p_trade: v.trade || '', p_phone: v.phone || '' })); },
   async newCode(id) { return ok(await sb.rpc('new_login_code', { p_id: id })); },
+  async saveTender(id, v) {
+    const row = { title: v.title, project_id: v.projectId, site: v.site, trade: v.trade, descr: v.desc, deadline: v.deadline, items: v.items };
+    const was = id ? tender(id).invited : [];
+    const tid = id ? (ok(await upd('tenders', id, row)), id) : ok(await sb.from('tenders').insert(row).select('id').single()).id;
+    const add = v.invited.filter(w => !was.includes(w)), rem = was.filter(w => !v.invited.includes(w));
+    if (rem.length) ok(await sb.from('tender_invites').delete().eq('tender_id', tid).in('worker_id', rem));
+    if (add.length) ok(await sb.from('tender_invites').insert(add.map(w => ({ tender_id: tid, worker_id: w }))));
+    return tid;
+  },
+  async tenderStatus(id, st) { ok(await upd('tenders', id, { status: st, awarded_bid: null })); },
+  async award(bidId) { const b = db.bids.find(x => x.id === bidId); ok(await upd('tenders', b.tenderId, { status: 'awarded', awarded_bid: bidId })); },
+  async delTender(id) { ok(await sb.from('tenders').delete().eq('id', id)); },
+  async bid(tid, v) {
+    const row = v.decline ? { tender_id: tid, worker_id: session, status: 'declined' } : { tender_id: tid, worker_id: session, prices: v.prices, days: v.days, note: v.note, status: 'submitted' };
+    ok(await sb.from('bids').upsert(row, { onConflict: 'tender_id,worker_id' }));
+  },
   async reset() { }
 };
 const api = LIVE ? liveApi : demoApi;
@@ -774,7 +978,14 @@ const A = {
   newcode: id => { ui.modal = null; const n = user(id).name; run(() => api.newCode(id), c => `${n} için yeni kod: ${c}`); },
   deltask: id => { ui.modal = null; run(() => api.delTask(id), 'Görev silindi.'); },
   delphase: id => { ui.modal = null; run(() => api.delPhase(id), 'Aşama silindi.'); },
-  delproj: id => { ui.modal = null; ui.view = 'projeler'; run(() => api.delProject(id), 'Proje silindi.'); }
+  delproj: id => { ui.modal = null; ui.view = 'projeler'; run(() => api.delProject(id), 'Proje silindi.'); },
+  tender: id => { ui.view = 'teklif'; ui.tid = id; go(); },
+  addrow: () => { const box = $('#items'); if (!box) return; box.insertAdjacentHTML('beforeend', itemRow(newItem())); box.lastElementChild.querySelector('input[name=it_name]').focus(); },
+  rmrow: (id, el) => { const box = $('#items'); if (box.children.length < 2) return toast('En az bir kalem olmalı.', 1); el.closest('.itrow').remove(); },
+  tstatus: id => { const [tid, st] = id.split(':'); run(() => api.tenderStatus(tid, st), st === 'closed' ? 'Teklif alımı kapatıldı.' : 'Talep yeniden açıldı.'); },
+  award: id => { ui.modal = null; run(() => api.award(id), 'Teklif kabul edildi. Ustalara bildirildi.'); },
+  deltender: id => { ui.modal = null; ui.view = 'teklifler'; run(() => api.delTender(id), 'Talep silindi.'); },
+  declinebid: id => { ui.modal = null; run(() => api.bid(id, { decline: true }), 'Mimara bildirildi.'); }
 };
 const F = {
   msg: d => {
@@ -808,6 +1019,20 @@ const F = {
   },
   pay: d => { ui.modal = null; run(() => api.pay({ title: d.title.trim(), amount: +d.amount, due: d.due }), 'Ödeme eklendi.'); },
   change: d => { ui.modal = null; run(() => api.change({ title: d.title.trim(), desc: d.desc, cost: +d.cost, days: +d.days || 0 }), 'Teklif müşteriye gönderildi.'); },
+  tender: (d, f) => {
+    const x = new FormData(f), g = n => x.getAll(n), nm = g('it_name'), mt = g('it_mat'), q = g('it_qty'), un = g('it_unit'), sp = g('it_sup');
+    const items = g('it_id').map((id, i) => ({ id, name: nm[i].trim(), material: mt[i].trim(), qty: +String(q[i]).replace(',', '.') || 0, unit: un[i], supply: sp[i] === 'usta' ? 'usta' : 'ylcn' })).filter(it => it.name);
+    if (!items.length) return toast('En az bir iş kalemi yazın.', 1);
+    const invited = g('inv'); if (!invited.length) return toast('Teklif istenecek en az bir usta seçin.', 1);
+    const id = f.dataset.id, v = { title: d.title.trim(), projectId: d.projectId || null, site: d.site.trim(), trade: d.trade.trim(), desc: d.desc.trim(), deadline: d.deadline || null, items, invited };
+    ui.modal = null; run(async () => { const tid = await api.saveTender(id, v); ui.view = 'teklif'; ui.tid = tid; }, id ? 'Talep güncellendi.' : 'Talep ustalara gönderildi.');
+  },
+  bid: (d, f) => {
+    const t = tender(f.dataset.id), prices = {};
+    t.items.forEach(it => { const v = parseFloat(String(d['p_' + it.id] ?? '').replace(',', '.')); if (v > 0) prices[it.id] = Math.round(v * 100) / 100; });
+    if (!Object.keys(prices).length) return toast('En az bir kaleme birim fiyat yazın.', 1);
+    ui.modal = null; run(() => api.bid(t.id, { prices, days: Math.max(0, Math.min(3650, parseInt(d.days, 10) || 0)), note: (d.note || '').trim() }), 'Teklifin mimara gönderildi.');
+  },
   person: d => {
     const v = { name: d.name.trim(), role: d.role, trade: d.role === 'worker' ? d.trade.trim() : '', phone: d.phone };
     ui.modal = null; ui.view = 'kisiler'; run(() => api.person(v), c => `${v.name} eklendi. Giriş kodu: ${c}`);
@@ -855,6 +1080,12 @@ document.addEventListener('change', async e => {
   for (const f of e.target.files) { try { ui.draft.push(await shrink(f)); } catch (err) { toast('Bu fotoğraf okunamadı.', 1); } }
   const d = $('#draft'); if (d) d.innerHTML = draftHtml();
   e.target.value = '';
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset?.bp === undefined) return;
+  const f = e.target.form; let sum = 0;
+  f.querySelectorAll('[data-bp]').forEach(i => { const v = (+i.dataset.bp || 0) * (parseFloat(String(i.value).replace(',', '.')) || 0); sum += v; const lt = i.closest('.bitem')?.querySelector('[data-lt]'); if (lt) lt.textContent = tl(v); });
+  const tot = $('#bidtotal'); if (tot) tot.textContent = tl(sum);
 });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (busy) return; const d = Object.fromEntries(new FormData(f)); F[f.dataset.f]?.(d, f); });
 document.addEventListener('keydown', e => {
