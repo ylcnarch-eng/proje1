@@ -6,7 +6,7 @@ YLCN Architecture'ın kendi müşterileri ve ustaları için hazırlanan proje t
 - **Usta** kendisine atanan görevleri görür. İşi bitirince fotoğraf ve notla bildirir.
 - **Mimar (yönetici)** usta bildirimini kontrol eder. Onaylarsa ilerleme müşteriye yansır, onaylamazsa düzeltme ister.
 
-> **Bu sürüm bir prototiptir.** Veriler yalnızca kullanılan tarayıcıda (localStorage) saklanır. Örneğin müşterinin telefonu ile ustanın telefonu veriyi paylaşmaz. Gerçek kullanım için aşağıdaki "Canlıya geçiş" bölümüne bakın.
+> `config.js` boşken uygulama **deneme modunda** çalışır: veriler yalnızca o cihazda saklanır. Ortak kullanım için Supabase'e bağlayın: [supabase/REHBER.md](supabase/REHBER.md).
 
 ## Nasıl açılır
 
@@ -143,18 +143,26 @@ Mağazaya koymak isterseniz aynı kod **Capacitor** ile yerel uygulamaya sarıla
 
 Önerilen sıra: önce PWA ile kullanmaya başlamak, sunucuya geçince mağaza sürümünü çıkarmak.
 
-## Canlıya geçiş
+## Sunucu modu (Supabase)
 
-Müşteri, usta ve mimarın aynı veriyi görmesi için ortak bir sunucu gerekir. Önerilen yol:
+Uygulama iki modda çalışır:
 
-1. **Arka uç: [Supabase](https://supabase.com)**
-   - Veritabanı (Postgres), giriş sistemi ve fotoğraf depolama tek yerde.
-   - Ücretsiz katmanı başlangıç için yeterli.
-   - Uygulamadaki veri modeli (`users`, `projects`, `phases`, `tasks`, `payments`, `changes`, `messages`, `issues`, `logs`, `notes`) doğrudan tablolara karşılık gelir.
-   - **Satır düzeyinde güvenlik (RLS):** müşteri yalnızca kendi projesini, usta yalnızca kendi görevlerini görür.
-2. **Giriş:** PIN yerine telefon numarasına SMS kodu.
-3. **Yayın:** Vercel, Netlify ya da Cloudflare Pages üzerinde ücretsiz barındırma ve `uygulama.ylcnarchitecture.com` gibi bir alan adı.
-4. **Bildirim:** Web Push ile telefona anlık bildirim, isteğe bağlı olarak WhatsApp Business API.
+| Mod | Ne zaman | Veriler |
+|---|---|---|
+| **Deneme** | `config.js` boşken | Her cihazın kendi içinde, örnek verilerle |
+| **Sunucu** | `config.js` içine Supabase bilgileri girilince | Ortak sunucuda; herkes aynı veriyi görür, değişiklikler anında diğer telefonlara düşer |
+
+Adım adım kurulum: **[supabase/REHBER.md](supabase/REHBER.md)**. Kurulum yaklaşık 15 dakika sürer ve kod yazmak gerekmez.
+
+Sunucu modunda:
+- **Giriş:** mimarın her kişiye verdiği 8 haneli kod. E-posta ya da SMS gerekmez, telefon bir kez girildikten sonra hatırlanır. Kod Supabase'in anonim oturumuna bağlanır.
+- **Erişim kuralları (RLS):** müşteri yalnızca kendi projesini, usta yalnızca kendine atanan görevleri görür. Usta görevin başlığını, terminini ya da onay durumunu değiştiremez. Müşteri ek iş kararını yalnızca bir kez verir. Giriş kodlarını ve telefonları yalnızca mimar görür.
+- **Bildirimler ve proje günlüğü** veritabanı tarafından kendiliğinden oluşturulur. Örneğin bir iş onaylanınca müşteriye "Proje %X oldu" gider.
+- **Fotoğraflar** Supabase Storage'a yüklenir.
+- **Canlı güncelleme:** Supabase Realtime ile ekranlar kendiliğinden yenilenir.
+- **Güvenlik:** üst üste 5 hatalı kod denemesinde giriş 15 dakika kilitlenir. Mimar "Yeni kod" ile bir kişinin eski kodunu ve oturumlarını iptal edebilir.
+
+`supabase/kurulum.sql` yerel bir PostgreSQL üzerinde test edildi: roller, erişim kuralları, bildirimler ve kaba kuvvet koruması denendi. Uygulamanın sunucu modu da aynı veritabanına karşı uçtan uca denendi: kişi ekleme, proje kurma, iş bitirme ve fotoğraf, onay, müşteri kararı, mesaj, yeni kod.
 
 ## Dosyalar
 
@@ -165,3 +173,7 @@ Müşteri, usta ve mimarın aynı veriyi görmesi için ortak bir sunucu gerekir
 | `js/app.js` | Uygulamanın tamamı: veri modeli, roller, ekranlar, iş akışı |
 | `manifest.webmanifest`, `icon.svg`, `icons/` | Telefona kurulum: uygulama adı, simgeler (iPhone ve Android) |
 | `sw.js` | Çevrimdışı önbellek |
+| `config.js` | Sunucu bağlantı ayarı (boşsa deneme modu) |
+| `vendor/supabase.js` | Supabase tarayıcı kütüphanesi (@supabase/supabase-js 2.119.2) |
+| `supabase/kurulum.sql` | Veritabanı kurulumu: tablolar, erişim kuralları, bildirimler, fotoğraf deposu |
+| `supabase/REHBER.md` | Adım adım sunucu kurulum rehberi |

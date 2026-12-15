@@ -105,16 +105,21 @@ function seed() {
 }
 
 /* ---------- depolama ---------- */
-let db;
-try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-if (!db || db.v !== 1) db = seed();
+const CFG = window.YLCN_CONFIG || {};
+const LIVE = !!(CFG.supabaseUrl && CFG.supabaseKey);   // Supabase bilgileri girildiyse sunucu modu
+const CODE_LEN = LIVE ? 8 : 4;
+const blank = () => ({ v: 1, settings: { approval: true }, users: [], projects: [], phases: [], tasks: [], payments: [], changes: [], messages: [], issues: [], logs: [], notes: [] });
+let sb = null, db;
+if (LIVE) db = blank();
+else { try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 1) db = seed(); }
 function save() {
+  if (LIVE) return;
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { setTimeout(() => toast('Kayıt alanı doldu: eski fotoğrafları silin ya da sunucu sürümüne geçin.')); }
 }
 save();
 let session = null;
-try { session = localStorage.getItem(SKEY); } catch (e) { }
+if (!LIVE) try { session = localStorage.getItem(SKEY); } catch (e) { }
 const ui = { view: '', pid: null, tab: 'genel', modal: null, pick: null, filter: 'aktif', draft: [] };
 
 ui.lr = null; ui.pin = '';
@@ -229,7 +234,20 @@ const ROLES = [
   ['client', 'Müşteriyim', 'Projemin ilerleyişini görmek istiyorum', 'home'],
   ['worker', 'Ustayım', 'Görevlerimi görmek ve işi bildirmek istiyorum', 'tool'],
   ['admin', 'Mimarım / ofisteyim', 'Projeleri yönetmek ve onay vermek istiyorum', 'building']];
+function vLoginLive() {
+  const right = `<div style="display:grid;justify-items:center;gap:10px;text-align:center"><span class="ico" style="width:56px;height:56px;border-radius:50%">${ic('user')}</span><h2>Giriş</h2><p class="mute">Mimarınızın size verdiği 8 haneli giriş kodunu girin</p></div>
+<div class="dots" id="dots" aria-live="polite" aria-label="${ui.pin.length} hane girildi">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="key" data-id="${n}">${n}</button>`).join('')}<span></span><button data-a="key" data-id="0">0</button><button class="ghost" data-a="key" data-id="del" aria-label="Sil">${ic('del')}</button></div>
+<p class="sample" style="text-align:center">Kodunuz yoksa mimarınızdan isteyin. Bir kez girmeniz yeterli, telefon sizi hatırlar.</p>`;
+  return `<div class="login">
+<section class="lhero"><div class="brand">${logo}<span>YLCN <b>Architecture</b></span></div>
+${bldg(0.62)}
+<div><h1>Projeniz, adım adım gözünüzün önünde.</h1>
+<ul class="how"><li><span class="ico">${ic('camera')}</span>Usta işi bitirir, fotoğrafını çeker.</li><li><span class="ico">${ic('checkc')}</span>Mimar kontrol eder ve onaylar.</li><li><span class="ico">${ic('home')}</span>Müşteri ilerlemeyi anında görür.</li></ul></div></section>
+<section class="lform">${right}${!standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
+}
 function vLogin() {
+  if (LIVE) return vLoginLive();
   let right;
   if (!ui.lr) {
     right = `<div><h2>Hoş geldiniz</h2><p class="mute" style="margin-top:6px">Başlamak için kim olduğunuzu seçin.</p></div>
@@ -403,8 +421,9 @@ function vApprovals() {
 function vPeople() {
   const grp = (r, title, icon) => `<section class="card"><div class="head"><h2>${title}</h2><span class="ico ${r === 'worker' ? 'amber' : r === 'client' ? '' : 'grey'}">${ic(icon)}</span></div><div class="list">${db.users.filter(u => u.role === r).map(u => {
     const n = r === 'worker' ? db.tasks.filter(t => t.workerId === u.id && t.status !== 'done').length + ' açık görev' : r === 'client' ? db.projects.filter(p => p.clientId === u.id).map(p => p.name).join(', ') || 'Proje yok' : 'Ofis';
-    const msg = encodeURIComponent(`Merhaba ${u.name}, YLCN Architecture uygulamasına adınızı seçip ${u.pin} kodu ile giriş yapabilirsiniz.`);
-    return `<div style="display:grid;gap:10px">${person(u, (u.trade ? u.trade + ' · ' : '') + n)}<div class="row"><span class="chip">Kod ${esc(u.pin)}</span><a class="btn sm" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${ic('wa')}Davet et</a>${r !== 'admin' ? `<button class="sm ghost danger" data-a="m" data-id="deluser:${u.id}" aria-label="${esc(u.name)} kaldır">${ic('trash')}</button>` : ''}</div></div>`;
+    const appUrl = location.origin + location.pathname;
+    const msg = encodeURIComponent(LIVE ? `Merhaba ${u.name}, YLCN Architecture uygulamasını ${appUrl} adresinden açıp ${u.pin} giriş kodunu yazabilirsiniz. Açtıktan sonra telefonunuza uygulama olarak da kurabilirsiniz.` : `Merhaba ${u.name}, YLCN Architecture uygulamasına adınızı seçip ${u.pin} kodu ile giriş yapabilirsiniz.`);
+    return `<div style="display:grid;gap:10px">${person(u, (u.trade ? u.trade + ' · ' : '') + n)}<div class="row"><span class="chip">Kod ${esc(u.pin)}</span><a class="btn sm" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${ic('wa')}Davet et</a><button class="sm ghost" data-a="m" data-id="newcode:${u.id}">Yeni kod</button>${r !== 'admin' ? `<button class="sm ghost danger" data-a="m" data-id="deluser:${u.id}" aria-label="${esc(u.name)} kaldır">${ic('trash')}</button>` : ''}</div></div>`;
   }).join('') || '<p class="mute">Kimse yok.</p>'}</div></section>`;
   return `<div class="wrap sec"><div class="head"><h1>Kişiler</h1><button class="pri" data-a="m" data-id="person">${ic('plus')}Kişi ekle</button></div></div>
 <div class="wrap grid">${grp('client', 'Müşteriler', 'home')}${grp('worker', 'Ustalar', 'tool')}${grp('admin', 'Ofis', 'building')}</div>`;
@@ -413,7 +432,7 @@ function vSettings() {
   return `<div class="wrap sec"><h1>Ayarlar</h1></div><div class="wrap grid">
 <section class="card form"><h2>Onay akışı</h2><label class="switch" for="appr"><span>Usta işi bitirince önce mimar onaylasın</span><input type="checkbox" id="appr" data-a="appr" ${db.settings.approval ? 'checked' : ''}></label><p class="small mute">Kapatırsanız usta “Bitirdim” dediği anda iş tamamlanmış sayılır ve müşteri hemen görür.</p></section>
 <section class="card form"><h2>Telefona kurulum</h2><p class="small mute">Müşteri ve ustalarınız uygulamayı telefonlarına kurup ana ekrandan açabilir. Uygulama mağazası gerekmez.</p><div><button data-a="install">${ic('phone')}Nasıl kurulur?</button></div></section>
-<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`;
+${LIVE ? `<section class="card form"><h2>Sunucu</h2><p class="small mute">Uygulama ortak sunucuya bağlı. Herkes aynı veriyi görür, değişiklikler diğer telefonlara anında düşer.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button></div></section></div>` : `<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`}`;
 }
 
 /* ---------- usta ---------- */
@@ -523,7 +542,8 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
   }
   if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" inputmode="numeric" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri lg">${ic('check')}Kaydet</button></form>`);
   if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required placeholder="Örn. Balkona deck kaplama"></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" inputmode="numeric" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" inputmode="numeric" value="0"></label></div><p class="small mute">Müşteriye bildirim gider. Onaylarsa tutar hesaba eklenir.</p><button class="pri lg">${ic('send')}Müşteriye gönder</button></form>`);
-  if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:600;margin-bottom:8px">Rolü</legend><div class="two">${[['worker', 'Usta', 'tool'], ['client', 'Müşteri', 'home'], ['admin', 'Ofis', 'building']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="role" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset><div class="two"><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label><label for="up">Telefon<input id="up" name="phone" type="tel" inputmode="tel"></label></div><p class="small mute">4 haneli giriş kodu otomatik verilir. Sonra WhatsApp ile davet gönderebilirsiniz.</p><button class="pri lg">${ic('plus')}Ekle</button></form>`);
+  if (k === 'person') return sheet('Kişi ekle', `<form class="form" data-f="person"><label for="un">Ad soyad<input id="un" name="name" required></label><fieldset style="border:0;margin:0;padding:0"><legend class="small" style="font-weight:600;margin-bottom:8px">Rolü</legend><div class="two">${[['worker', 'Usta', 'tool'], ['client', 'Müşteri', 'home'], ['admin', 'Ofis', 'building']].map(([v, l, i], j) => `<label class="check"><input type="radio" name="role" value="${v}" ${j ? '' : 'checked'}> ${ic(i)} ${l}</label>`).join('')}</div></fieldset><div class="two"><label for="utr">Uzmanlık (usta için)<input id="utr" name="trade" placeholder="Örn. Elektrik"></label><label for="up">Telefon<input id="up" name="phone" type="tel" inputmode="tel"></label></div><p class="small mute">${CODE_LEN} haneli giriş kodu otomatik verilir. Sonra WhatsApp ile davet gönderebilirsiniz.</p><button class="pri lg">${ic('plus')}Ekle</button></form>`);
+  if (k === 'newcode') return sheet('Yeni giriş kodu', `${person(user(id))}<p>Bu kişiye yeni bir giriş kodu verilsin mi? Eski kod çalışmaz olur${LIVE ? ' ve eski kodla açık olan telefonlardaki oturum kapanır' : ''}. Telefon kaybolduğunda ya da kod başkasının eline geçtiğinde kullanın.</p><div class="row"><button class="pri" data-a="newcode" data-id="${esc(id)}">Yeni kod ver</button><button data-a="close">Vazgeç</button></div>`);
   if (k === 'deluser') return sheet('Kişiyi kaldır', `${person(user(id))}<p>Bu kişi uygulamadan kaldırılsın mı? Geçmiş kayıtlar silinmez.</p><div class="row"><button class="pri" data-a="deluser" data-id="${esc(id)}">${ic('trash')}Kaldır</button><button data-a="close">Vazgeç</button></div>`);
   if (k === 'reset') return sheet('Örnek verilere dön', `<p>Yaptığınız tüm değişiklikler silinip örnek veriler yüklenecek.</p><div class="row"><button class="pri" data-a="reset">${ic('undo')}Sıfırla</button><button data-a="close">Vazgeç</button></div>`);
   return '';
@@ -550,25 +570,179 @@ function render() {
 }
 const go = () => { ui.modal = null; render(); scrollTo(0, 0); };
 
-/* ---------- eylemler ---------- */
-function approve(t, by) {
+
+/* ---------- veri işlemleri: deneme modu (cihazda) ---------- */
+const T = id => db.tasks.find(x => x.id === id);
+function tplPhases(start, end) {
+  const n = TEMPLATE.length, len = Math.max(n, daysTo(end) - daysTo(start));
+  return TEMPLATE.map(([name, weight], i) => { const s = parse(start), a = new Date(s), b = new Date(s); a.setDate(s.getDate() + Math.round(len * i / n)); b.setDate(s.getDate() + Math.round(len * (i + 1) / n)); return { name, weight, start: ymd(a), end: ymd(b), position: i }; });
+}
+function approveLocal(t, by) {
   t.status = 'done'; t.approvedAt = Date.now(); t.reject = '';
   const p = proj(t.projectId);
   log(p.id, `${t.title} tamamlandı.`);
   if (t.workerId !== by) notify(t.workerId, `"${t.title}" işin onaylandı. Eline sağlık!`);
   notify(p.clientId, `${p.name}: "${t.title}" tamamlandı. Proje %${pct(projProg(p.id))} oldu.`);
 }
-function tryLogin() {
-  const u = user(ui.pick);
-  if (u.pin === ui.pin) { session = u.id; try { localStorage.setItem(SKEY, u.id); } catch (e) { } ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; go(); }
-  else { ui.pin = ''; render(); const d = $('#dots'); if (d) { d.classList.add('err'); d.setAttribute('aria-label', 'Kod hatalı, tekrar deneyin'); } toast('Kod hatalı, tekrar deneyin.', 1); }
+const demoApi = {
+  async login(code) { const u = db.users.find(x => x.id === ui.pick); return u && u.pin === code ? u.id : null; },
+  async logout() { },
+  async load() { },
+  async approve(id) { approveLocal(T(id), session); },
+  async reopen(id) { const t = T(id); t.status = 'review'; t.approvedAt = null; },
+  async start(id) { const t = T(id); t.status = 'doing'; log(t.projectId, `${t.title} başladı.`); },
+  async check(id, i) { const t = T(id); t.checklist[i].d = !t.checklist[i].d; },
+  async resolve(id) { const i = db.issues.find(x => x.id === id); i.done = true; notify(i.userId, `Talebin halledildi: ${i.text}`); },
+  async paid(id) { const x = db.payments.find(y => y.id === id); x.paid = !x.paid; if (x.paid) { log(x.projectId, `${x.title} ödemesi alındı.`); notify(proj(x.projectId).clientId, `${x.title} ödemeniz alındı, teşekkür ederiz.`); } },
+  async decide(id, st) { const c = db.changes.find(x => x.id === id); c.status = st; const p = proj(c.projectId); log(p.id, `Ek iş ${st === 'approved' ? 'onaylandı' : 'istenmedi'}: ${c.title}.`); notify(admins(), `${user(p.clientId).name} ek işi ${st === 'approved' ? 'onayladı' : 'istemedi'}: ${c.title}`); },
+  async setApproval(v) { db.settings.approval = v; },
+  async delUser(id) { db.users = db.users.filter(u => u.id !== id); },
+  async delTask(id) { db.tasks = db.tasks.filter(t => t.id !== id); },
+  async delPhase(id) { db.phases = db.phases.filter(f => f.id !== id); db.tasks = db.tasks.filter(t => t.phaseId !== id); },
+  async delProject(id) { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); },
+  async readNotes() { db.notes.forEach(n => { if (n.userId === session) n.read = true; }); },
+  async message(pid, text) { db.messages.push({ id: uid(), projectId: pid, userId: session, text, at: Date.now() }); notify(me().role === 'client' ? admins() : proj(pid).clientId, `${me().name}: ${text.slice(0, 80)}`); },
+  async saveProject(id, v, tpl) {
+    if (id) { Object.assign(proj(id), v); return id; }
+    const p = { id: uid(), note: '', ...v }; db.projects.push(p);
+    if (tpl) tplPhases(v.start, v.end).forEach(f => db.phases.push({ id: uid(), projectId: p.id, ...f }));
+    log(p.id, 'Proje oluşturuldu.'); notify(p.clientId, `${p.name} projeniz açıldı. İlerlemeyi buradan takip edebilirsiniz.`);
+    return p.id;
+  },
+  async savePhase(id, v) { if (id) Object.assign(db.phases.find(x => x.id === id), v); else db.phases.push({ id: uid(), projectId: ui.pid, ...v }); },
+  async saveTask(id, v) {
+    const old = T(id);
+    if (old) { if (old.workerId !== v.workerId) notify(v.workerId, `Yeni görev: ${v.title} (${proj(old.projectId).name})`); Object.assign(old, v); }
+    else { db.tasks.push({ id: uid(), projectId: ui.pid, status: 'todo', photos: [], note: '', reject: '', doneAt: null, approvedAt: null, ...v }); notify(v.workerId, `Yeni görev: ${v.title} (${proj(ui.pid).name}), termin ${fds(v.due)}.`); }
+  },
+  async reject(id, reason) { const t = T(id); t.status = 'doing'; t.reject = reason; notify(t.workerId, `"${t.title}" için düzeltme istendi: ${reason}`); },
+  async finish(id, photos, note) {
+    const t = T(id); t.photos = t.photos.concat(photos); t.note = note; t.doneAt = Date.now();
+    if (db.settings.approval) { t.status = 'review'; notify(admins(), `${me().name} "${t.title}" işini bitirdi, onayınızı bekliyor.`); log(t.projectId, `${t.title} bitirildi, kontrol ediliyor.`); }
+    else approveLocal(t, session);
+  },
+  async issue(pid, kind, text) { db.issues.push({ id: uid(), projectId: pid, userId: session, kind, text, at: Date.now(), done: false }); notify(admins(), `${me().name} ${kind.toLocaleLowerCase('tr-TR')} bildirdi: ${text.slice(0, 80)}`); },
+  async pay(v) { db.payments.push({ id: uid(), projectId: ui.pid, paid: false, ...v }); },
+  async change(v) { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, status: 'pending', at: Date.now(), ...v }); notify(p.clientId, `Yeni ek iş teklifi: ${v.title}. Kararınızı bekliyor.`); },
+  async person(v) { const pin = String(1000 + Math.floor(Math.random() * 9000)); db.users.push({ id: uid(), pin, ...v }); return pin; },
+  async newCode(id) { const u = db.users.find(x => x.id === id); u.pin = String(1000 + Math.floor(Math.random() * 9000)); return u.pin; },
+  async reset() { db = seed(); }
+};
+
+/* ---------- veri işlemleri: sunucu modu (Supabase) ---------- */
+const ok = r => { if (r.error) throw new Error(r.error.message || 'Sunucu hatası'); return r.data; };
+const ms = s => s ? Date.parse(s) : null;
+const upd = (t, id, v) => sb.from(t).update(v).eq('id', id);
+async function loadAll() {
+  const q = t => sb.from(t).select('*');
+  const r = await Promise.all([sb.rpc('people'), q('projects').order('created_at'), q('phases').order('position').order('start_date'), q('tasks').order('created_at'), q('payments').order('due'), q('changes'), q('messages').order('created_at'), q('logs').order('created_at', { ascending: false }).limit(200), q('issues'), q('notes').order('created_at', { ascending: false }).limit(60), q('settings')]);
+  const [pe, pr, ph, ta, pa, ch, me_, lo, is, no, se] = r.map(ok);
+  db = {
+    v: 1, settings: { approval: se[0]?.approval ?? true },
+    users: pe.map(u => ({ id: u.id, name: u.name, role: u.role, trade: u.trade || '', phone: u.phone || '', pin: u.code || '' })),
+    projects: pr.map(p => ({ id: p.id, name: p.name, clientId: p.client_id, address: p.address, start: p.start_date, end: p.end_date, budget: +p.budget, note: p.note })),
+    phases: ph.map(f => ({ id: f.id, projectId: f.project_id, name: f.name, weight: f.weight, start: f.start_date, end: f.end_date, position: f.position })),
+    tasks: ta.map(t => ({ id: t.id, projectId: t.project_id, phaseId: t.phase_id, title: t.title, workerId: t.worker_id, due: t.due, status: t.status, size: t.size, desc: t.descr, checklist: Array.isArray(t.checklist) ? t.checklist : [], photos: t.photos || [], note: t.note, reject: t.reject, doneAt: ms(t.done_at), approvedAt: ms(t.approved_at) })),
+    payments: pa.map(x => ({ id: x.id, projectId: x.project_id, title: x.title, amount: +x.amount, due: x.due, paid: x.paid })),
+    changes: ch.map(x => ({ id: x.id, projectId: x.project_id, title: x.title, desc: x.descr, cost: +x.cost, days: x.days, status: x.status, at: ms(x.created_at) })),
+    messages: me_.map(m => ({ id: m.id, projectId: m.project_id, userId: m.user_id, text: m.text, at: ms(m.created_at) })),
+    logs: lo.map(l => ({ id: l.id, projectId: l.project_id, text: l.text, at: ms(l.created_at) })),
+    issues: is.map(i => ({ id: i.id, projectId: i.project_id, userId: i.user_id, kind: i.kind, text: i.text, done: i.done, at: ms(i.created_at) })),
+    notes: no.map(n => ({ id: n.id, userId: n.user_id, text: n.text, read: n.read, at: ms(n.created_at) }))
+  };
+}
+async function uploadPhoto(taskId, dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const path = `${taskId}/${(crypto.randomUUID && crypto.randomUUID()) || uid() + uid()}.jpg`;
+  ok(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+  return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+}
+const liveApi = {
+  async login(code) {
+    const s = (await sb.auth.getSession()).data.session;
+    if (!s) ok(await sb.auth.signInAnonymously());
+    return ok(await sb.rpc('claim', { p_code: code }));
+  },
+  async logout() { try { await sb.rpc('leave'); } catch (e) { } try { sb.removeAllChannels(); } catch (e) { } await sb.auth.signOut(); },
+  load: loadAll,
+  async approve(id) { ok(await upd('tasks', id, { status: 'done', reject: '' })); },
+  async reopen(id) { ok(await upd('tasks', id, { status: 'review', approved_at: null })); },
+  async start(id) { ok(await upd('tasks', id, { status: 'doing' })); },
+  async check(id, i) { const t = T(id); t.checklist = t.checklist.map((c, j) => ({ t: c.t, d: j === i ? !c.d : c.d })); ok(await upd('tasks', id, { checklist: t.checklist })); },
+  async resolve(id) { ok(await upd('issues', id, { done: true })); },
+  async paid(id) { const x = db.payments.find(y => y.id === id); ok(await upd('payments', id, { paid: !x.paid })); },
+  async decide(id, st) { ok(await upd('changes', id, { status: st })); },
+  async setApproval(v) { ok(await sb.from('settings').update({ approval: v }).eq('id', 1)); },
+  async delUser(id) { ok(await sb.from('profiles').delete().eq('id', id)); },
+  async delTask(id) { ok(await sb.from('tasks').delete().eq('id', id)); },
+  async delPhase(id) { ok(await sb.from('phases').delete().eq('id', id)); },
+  async delProject(id) { ok(await sb.from('projects').delete().eq('id', id)); },
+  async readNotes() { ok(await sb.from('notes').update({ read: true }).eq('user_id', session).eq('read', false)); },
+  async message(pid, text) { ok(await sb.from('messages').insert({ project_id: pid, user_id: session, text })); },
+  async saveProject(id, v, tpl) {
+    const row = { name: v.name, client_id: v.clientId || null, address: v.address || '', start_date: v.start, end_date: v.end, budget: v.budget || 0 };
+    if (id) { ok(await upd('projects', id, row)); return id; }
+    const p = ok(await sb.from('projects').insert(row).select('id').single());
+    if (tpl) ok(await sb.from('phases').insert(tplPhases(v.start, v.end).map(f => ({ project_id: p.id, name: f.name, weight: f.weight, start_date: f.start, end_date: f.end, position: f.position }))));
+    return p.id;
+  },
+  async savePhase(id, v) {
+    const row = { name: v.name, weight: v.weight, start_date: v.start || null, end_date: v.end || null };
+    if (id) ok(await upd('phases', id, row)); else ok(await sb.from('phases').insert({ ...row, project_id: ui.pid, position: phasesOf(ui.pid).length }));
+  },
+  async saveTask(id, v) {
+    const row = { title: v.title, phase_id: v.phaseId, worker_id: v.workerId || null, due: v.due, size: v.size, descr: v.desc || '', checklist: v.checklist };
+    if (id) ok(await upd('tasks', id, row)); else ok(await sb.from('tasks').insert({ ...row, project_id: ui.pid }));
+  },
+  async reject(id, reason) { ok(await upd('tasks', id, { status: 'doing', reject: reason })); },
+  async finish(id, photos, note) {
+    const urls = [];
+    for (const p of photos) urls.push(await uploadPhoto(id, p));
+    const t = T(id);
+    ok(await upd('tasks', id, { status: db.settings.approval ? 'review' : 'done', photos: t.photos.concat(urls), note }));
+  },
+  async issue(pid, kind, text) { ok(await sb.from('issues').insert({ project_id: pid, user_id: session, kind, text })); },
+  async pay(v) { ok(await sb.from('payments').insert({ project_id: ui.pid, title: v.title, amount: v.amount, due: v.due })); },
+  async change(v) { ok(await sb.from('changes').insert({ project_id: ui.pid, title: v.title, descr: v.desc || '', cost: v.cost, days: v.days })); },
+  async person(v) { return ok(await sb.rpc('add_person', { p_name: v.name, p_role: v.role, p_trade: v.trade || '', p_phone: v.phone || '' })); },
+  async newCode(id) { return ok(await sb.rpc('new_login_code', { p_id: id })); },
+  async reset() { }
+};
+const api = LIVE ? liveApi : demoApi;
+
+/* ---------- eylemler ---------- */
+let busy = false, dirty = false;
+function errText(e) {
+  const m = String(e?.message || e || '');
+  if (/fetch|network|Failed|NetworkError|load failed/i.test(m)) return 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';
+  if (/JWT|token|session/i.test(m)) return 'Oturumunuz sona erdi. Lütfen tekrar giriş yapın.';
+  return m || 'Bir hata oluştu.';
+}
+async function run(fn, msg) {
+  if (busy) return; busy = true; document.body.style.cursor = 'progress';
+  try { const r = await fn(); if (LIVE) await api.load(); else save(); render(); if (msg) toast(typeof msg === 'function' ? msg(r) : msg); }
+  catch (e) { console.error(e); toast(errText(e), 1); if (LIVE) { try { await api.load(); } catch (x) { } } render(); }
+  finally { busy = false; document.body.style.cursor = ''; }
+}
+async function tryLogin() {
+  if (busy) return; busy = true;
+  try {
+    const pid = await api.login(ui.pin);
+    if (pid) {
+      session = pid; if (!LIVE) try { localStorage.setItem(SKEY, pid); } catch (e) { }
+      if (LIVE) { await api.load(); live(); }
+      ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; busy = false; go(); return;
+    }
+    ui.pin = ''; render(); const d = $('#dots'); if (d) d.classList.add('err'); toast('Kod hatalı, tekrar deneyin.', 1);
+  } catch (e) { ui.pin = ''; render(); toast(errText(e), 1); }
+  busy = false;
 }
 const A = {
   install: async () => { if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; } else { ui.modal = 'install'; render(); } },
   lrole: id => { ui.lr = id; ui.pick = null; render(); },
   pick: id => { ui.pick = id; ui.pin = ''; render(); },
   lback: () => { if (ui.pick) ui.pick = null; else ui.lr = null; ui.pin = ''; render(); },
-  key: id => { if (id === 'del') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < 4) ui.pin += id; if (ui.pin.length === 4) return tryLogin(); render(); },
+  key: id => { if (busy) return; if (id === 'del') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < CODE_LEN) ui.pin += id; if (ui.pin.length === CODE_LEN) { render(); return tryLogin(); } render(); },
   home: () => { const u = me(); if (u.role === 'admin') ui.view = 'panel'; else if (u.role === 'client') ui.tab = 'genel'; else ui.filter = 'aktif'; go(); },
   nav: id => {
     const u = me();
@@ -580,68 +754,88 @@ const A = {
   },
   open: id => { ui.view = 'proje'; ui.pid = id; ui.tab = 'genel'; go(); },
   tab: id => { ui.tab = id; ui.modal = null; render(); },
-  logout: () => { session = null; ui.view = ''; ui.pick = null; ui.lr = null; ui.pin = ''; ui.modal = null; try { localStorage.removeItem(SKEY); } catch (e) { } render(); scrollTo(0, 0); },
-  notes: () => { ui.modal = 'notes'; render(); db.notes.forEach(n => { if (n.userId === session) n.read = true; }); save(); },
+  logout: async () => { try { await api.logout(); } catch (e) { } session = null; ui.view = ''; ui.pick = null; ui.lr = null; ui.pin = ''; ui.modal = null; if (LIVE) db = blank(); else try { localStorage.removeItem(SKEY); } catch (e) { } render(); scrollTo(0, 0); },
+  notes: async () => { ui.modal = 'notes'; render(); if (db.notes.some(n => n.userId === session && !n.read)) { db.notes.forEach(n => { if (n.userId === session) n.read = true; }); try { await api.readNotes(); save(); } catch (e) { } } },
   m: id => { ui.modal = id; ui.draft = []; render(); },
-  close: () => { ui.modal = null; render(); },
+  close: () => { ui.modal = null; dirty = false; render(); },
   photo: id => { ui.modal = 'photo:' + id; render(); },
-  approve: id => { const t = db.tasks.find(x => x.id === id); approve(t, session); ui.modal = null; save(); render(); toast('Onaylandı. Müşteri bilgilendirildi.'); },
-  reopen: id => { const t = db.tasks.find(x => x.id === id); t.status = 'review'; t.approvedAt = null; save(); render(); },
-  start: id => { const t = db.tasks.find(x => x.id === id); t.status = 'doing'; log(t.projectId, `${t.title} başladı.`); ui.modal = null; save(); render(); toast('Kolay gelsin!'); },
-  cl: id => { const [tid, i] = id.split(':'); const t = db.tasks.find(x => x.id === tid); t.checklist[+i].d = !t.checklist[+i].d; save(); },
+  approve: id => { ui.modal = null; run(() => api.approve(id), 'Onaylandı. Müşteri bilgilendirildi.'); },
+  reopen: id => run(() => api.reopen(id)),
+  start: id => { ui.modal = null; run(() => api.start(id), 'Kolay gelsin!'); },
+  cl: async id => { const [tid, i] = id.split(':'); try { await api.check(tid, +i); save(); } catch (e) { toast(errText(e), 1); } },
   rmdraft: id => { ui.draft.splice(+id, 1); const d = $('#draft'); if (d) d.innerHTML = draftHtml(); },
-  resolve: id => { const i = db.issues.find(x => x.id === id); i.done = true; notify(i.userId, `Talebin halledildi: ${i.text}`); save(); render(); toast('Ustaya bildirildi.'); },
-  paid: id => { const x = db.payments.find(y => y.id === id); x.paid = !x.paid; if (x.paid) { log(x.projectId, `${x.title} ödemesi alındı.`); notify(proj(x.projectId).clientId, `${x.title} ödemeniz alındı, teşekkür ederiz.`); } save(); render(); },
-  chg: id => { const [cid, st] = id.split(':'); const c = db.changes.find(x => x.id === cid); c.status = st; const p = proj(c.projectId); log(p.id, `Ek iş ${st === 'approved' ? 'onaylandı' : 'istenmedi'}: ${c.title}.`); notify(admins(), `${user(p.clientId).name} ek işi ${st === 'approved' ? 'onayladı' : 'istemedi'}: ${c.title}`); save(); render(); toast(st === 'approved' ? 'Onayınız mimara iletildi.' : 'Kararınız mimara iletildi.'); },
-  appr: () => { db.settings.approval = !db.settings.approval; save(); toast('Ayar kaydedildi.'); },
+  resolve: id => run(() => api.resolve(id), 'Ustaya bildirildi.'),
+  paid: id => run(() => api.paid(id)),
+  chg: id => { const [cid, st] = id.split(':'); run(() => api.decide(cid, st), st === 'approved' ? 'Onayınız mimara iletildi.' : 'Kararınız mimara iletildi.'); },
+  appr: async (id, el) => { const v = el ? el.checked : !db.settings.approval; try { await api.setApproval(v); db.settings.approval = v; save(); toast('Ayar kaydedildi.'); } catch (e) { toast(errText(e), 1); if (el) el.checked = !v; } },
   copy: async () => { try { await navigator.clipboard.writeText(JSON.stringify(db)); toast('Veriler panoya kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
-  reset: () => { db = seed(); save(); ui.view = ''; go(); toast('Örnek veriler yüklendi.'); },
-  deluser: id => { db.users = db.users.filter(u => u.id !== id); ui.modal = null; save(); render(); },
-  deltask: id => { db.tasks = db.tasks.filter(t => t.id !== id); ui.modal = null; save(); render(); toast('Görev silindi.'); },
-  delphase: id => { db.phases = db.phases.filter(f => f.id !== id); db.tasks = db.tasks.filter(t => t.phaseId !== id); ui.modal = null; save(); render(); },
-  delproj: id => { for (const k of ['phases', 'tasks', 'payments', 'changes', 'messages', 'issues', 'logs']) db[k] = db[k].filter(x => x.projectId !== id); db.projects = db.projects.filter(p => p.id !== id); ui.view = 'projeler'; save(); go(); }
+  reset: () => { ui.view = ''; ui.modal = null; run(() => api.reset(), 'Örnek veriler yüklendi.'); },
+  deluser: id => { ui.modal = null; run(() => api.delUser(id), 'Kişi kaldırıldı.'); },
+  newcode: id => { ui.modal = null; const n = user(id).name; run(() => api.newCode(id), c => `${n} için yeni kod: ${c}`); },
+  deltask: id => { ui.modal = null; run(() => api.delTask(id), 'Görev silindi.'); },
+  delphase: id => { ui.modal = null; run(() => api.delPhase(id), 'Aşama silindi.'); },
+  delproj: id => { ui.modal = null; ui.view = 'projeler'; run(() => api.delProject(id), 'Proje silindi.'); }
 };
 const F = {
-  msg: d => { const text = d.text.trim(); if (!text) return; db.messages.push({ id: uid(), projectId: ui.pid, userId: session, text, at: Date.now() }); const p = proj(ui.pid); notify(me().role === 'client' ? admins() : p.clientId, `${me().name}: ${text.slice(0, 80)}`); save(); render(); $('#msgtext')?.focus(); },
+  msg: d => {
+    const text = d.text.trim(); if (!text) return;
+    run(() => api.message(ui.pid, text)).then(() => $('#msgtext')?.focus());
+  },
   project: (d, f) => {
     const id = f.dataset.id;
     const v = { name: d.name.trim(), clientId: d.clientId, address: d.address, start: d.start, end: d.end, budget: +d.budget || 0 };
-    if (id) Object.assign(proj(id), v);
-    else {
-      const p = { id: uid(), note: '', ...v }; db.projects.push(p);
-      if (d.tpl) { const n = TEMPLATE.length, len = Math.max(n, daysTo(d.end) - daysTo(d.start)); TEMPLATE.forEach(([name, weight], i) => { const s = parse(d.start), a = new Date(s), b = new Date(s); a.setDate(s.getDate() + Math.round(len * i / n)); b.setDate(s.getDate() + Math.round(len * (i + 1) / n)); db.phases.push({ id: uid(), projectId: p.id, name, weight, start: ymd(a), end: ymd(b) }); }); }
-      log(p.id, 'Proje oluşturuldu.'); notify(p.clientId, `${p.name} projeniz açıldı. İlerlemeyi buradan takip edebilirsiniz.`);
-      ui.view = 'proje'; ui.pid = p.id; ui.tab = 'gorevler';
-    }
-    ui.modal = null; save(); render(); toast('Proje kaydedildi.');
+    ui.modal = null;
+    run(async () => { const pid = await api.saveProject(id, v, !!d.tpl); if (!id) { ui.view = 'proje'; ui.pid = pid; ui.tab = 'gorevler'; } }, 'Proje kaydedildi.');
   },
-  phase: (d, f) => { const id = f.dataset.id; const v = { name: d.name.trim(), weight: +d.weight || 1, start: d.start, end: d.end }; if (id) Object.assign(db.phases.find(x => x.id === id), v); else db.phases.push({ id: uid(), projectId: ui.pid, ...v }); ui.modal = null; save(); render(); toast('Aşama kaydedildi.'); },
+  phase: (d, f) => { ui.modal = null; run(() => api.savePhase(f.dataset.id, { name: d.name.trim(), weight: +d.weight || 1, start: d.start, end: d.end }), 'Aşama kaydedildi.'); },
   task: (d, f) => {
-    const id = f.dataset.id, old = db.tasks.find(x => x.id === id);
+    const id = f.dataset.id, old = T(id);
     const prev = old ? Object.fromEntries(old.checklist.map(c => [c.t, c.d])) : {};
     const v = { title: d.title.trim(), phaseId: d.phaseId, workerId: d.workerId, due: d.due, size: +d.size, desc: d.desc, checklist: d.checklist.split('\n').map(s => s.trim()).filter(Boolean).map(t => ({ t, d: !!prev[t] })) };
-    if (old) { if (old.workerId !== v.workerId) notify(v.workerId, `Yeni görev: ${v.title} (${proj(old.projectId).name})`); Object.assign(old, v); }
-    else { db.tasks.push({ id: uid(), projectId: ui.pid, status: 'todo', photos: [], note: '', reject: '', doneAt: null, approvedAt: null, ...v }); notify(v.workerId, `Yeni görev: ${v.title} (${proj(ui.pid).name}), termin ${fds(v.due)}.`); }
-    ui.modal = null; save(); render(); toast(old ? 'Görev güncellendi.' : 'Görev ustaya gönderildi.');
+    ui.modal = null; run(() => api.saveTask(id, v), old ? 'Görev güncellendi.' : 'Görev ustaya gönderildi.');
   },
-  reject: (d, f) => { const t = db.tasks.find(x => x.id === f.dataset.id); t.status = 'doing'; t.reject = d.reason.trim(); notify(t.workerId, `"${t.title}" için düzeltme istendi: ${t.reject}`); ui.modal = null; save(); render(); toast('Ustaya iletildi.'); },
+  reject: (d, f) => { ui.modal = null; run(() => api.reject(f.dataset.id, d.reason.trim()), 'Ustaya iletildi.'); },
   finish: (d, f) => {
-    const t = db.tasks.find(x => x.id === f.dataset.id);
-    t.photos = t.photos.concat(ui.draft); t.note = d.note.trim(); t.doneAt = Date.now(); ui.draft = [];
-    if (db.settings.approval) { t.status = 'review'; notify(admins(), `${me().name} "${t.title}" işini bitirdi, onayınızı bekliyor.`); log(t.projectId, `${t.title} bitirildi, kontrol ediliyor.`); }
-    else approve(t, session);
-    ui.modal = null; save(); render(); toast(db.settings.approval ? 'Gönderildi. Mimar kontrol edecek.' : 'İş tamamlandı.');
+    const photos = ui.draft.slice(), id = f.dataset.id; ui.draft = [];
+    const btn = f.querySelector('button.ok'); if (btn) { btn.disabled = true; btn.textContent = photos.length ? 'Fotoğraflar yükleniyor…' : 'Gönderiliyor…'; }
+    run(async () => { await api.finish(id, photos, d.note.trim()); ui.modal = null; }, db.settings.approval ? 'Gönderildi. Mimar kontrol edecek.' : 'İş tamamlandı.')
+      .then(() => { if (ui.modal) { ui.draft = photos; render(); } });
   },
-  issue: (d, f) => { const t = db.tasks.find(x => x.id === f.dataset.id); const pid = t ? t.projectId : d.projectId; if (!pid) return toast('Sana atanmış proje yok.', 1); db.issues.push({ id: uid(), projectId: pid, userId: session, kind: d.kind || 'Sorun', text: (t ? t.title + ': ' : '') + d.text.trim(), at: Date.now(), done: false }); notify(admins(), `${me().name} ${(d.kind || 'sorun').toLocaleLowerCase('tr-TR')} bildirdi: ${d.text.trim().slice(0, 80)}`); ui.modal = null; save(); render(); toast('Mimara iletildi.'); },
-  pay: d => { db.payments.push({ id: uid(), projectId: ui.pid, title: d.title.trim(), amount: +d.amount, due: d.due, paid: false }); ui.modal = null; save(); render(); toast('Ödeme eklendi.'); },
-  change: d => { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, title: d.title.trim(), desc: d.desc, cost: +d.cost, days: +d.days || 0, status: 'pending', at: Date.now() }); notify(p.clientId, `Yeni ek iş teklifi: ${d.title.trim()}. Kararınızı bekliyor.`); ui.modal = null; save(); render(); toast('Teklif müşteriye gönderildi.'); },
-  person: d => { const pin = String(1000 + Math.floor(Math.random() * 9000)); db.users.push({ id: uid(), name: d.name.trim(), role: d.role, trade: d.role === 'worker' ? d.trade.trim() : '', phone: d.phone, pin }); ui.modal = null; ui.view = 'kisiler'; save(); render(); toast(`${d.name.trim()} eklendi. Giriş kodu: ${pin}`); }
+  issue: (d, f) => {
+    const t = T(f.dataset.id), pid = t ? t.projectId : d.projectId;
+    if (!pid) return toast('Sana atanmış proje yok.', 1);
+    ui.modal = null; run(() => api.issue(pid, d.kind || 'Sorun', (t ? t.title + ': ' : '') + d.text.trim()), 'Mimara iletildi.');
+  },
+  pay: d => { ui.modal = null; run(() => api.pay({ title: d.title.trim(), amount: +d.amount, due: d.due }), 'Ödeme eklendi.'); },
+  change: d => { ui.modal = null; run(() => api.change({ title: d.title.trim(), desc: d.desc, cost: +d.cost, days: +d.days || 0 }), 'Teklif müşteriye gönderildi.'); },
+  person: d => {
+    const v = { name: d.name.trim(), role: d.role, trade: d.role === 'worker' ? d.trade.trim() : '', phone: d.phone };
+    ui.modal = null; ui.view = 'kisiler'; run(() => api.person(v), c => `${v.name} eklendi. Giriş kodu: ${c}`);
+  }
 };
+
+/* ---------- canlı güncelleme (sunucu modu) ---------- */
+let rt = 0;
+function live() {
+  try { sb.removeAllChannels(); } catch (e) { }
+  sb.channel('ylcn').on('postgres_changes', { event: '*', schema: 'public' }, () => { clearTimeout(rt); rt = setTimeout(refresh, 400); }).subscribe();
+}
+async function refresh() {
+  if (!session) return;
+  if (busy) { clearTimeout(rt); rt = setTimeout(refresh, 800); return; }
+  try { await api.load(); } catch (e) { return; }
+  if (!db.users.some(u => u.id === session)) return A.logout();
+  if (ui.modal && !/^(notes|photo)/.test(ui.modal)) { dirty = true; return; }
+  const a = document.activeElement, keep = a && a.id === 'msgtext' ? a.value : null;
+  render();
+  if (keep !== null) { const m = $('#msgtext'); if (m) { m.value = keep; m.focus(); } }
+}
+document.addEventListener('visibilitychange', () => { if (LIVE && session && document.visibilityState === 'visible') refresh(); });
 
 function shrink(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.7)); };
+    img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', LIVE ? 0.8 : 0.7)); };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
     img.src = url;
   });
@@ -662,14 +856,26 @@ document.addEventListener('change', async e => {
   const d = $('#draft'); if (d) d.innerHTML = draftHtml();
   e.target.value = '';
 });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; const d = Object.fromEntries(new FormData(f)); F[f.dataset.f]?.(d, f); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (busy) return; const d = Object.fromEntries(new FormData(f)); F[f.dataset.f]?.(d, f); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && ui.modal) return A.close();
-  if (!me() && ui.pick && !e.target.closest('input,textarea')) {
+  if (!me() && (LIVE || ui.pick) && !e.target.closest('input,textarea')) {
     if (/^[0-9]$/.test(e.key)) A.key(e.key); else if (e.key === 'Backspace') A.key('del');
   }
 });
 
-render();
+/* ---------- açılış ---------- */
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Kütüphane yüklenemedi: ' + src)); document.head.appendChild(s); }); }
+async function boot() {
+  if (!LIVE) return render();
+  try {
+    if (!window.supabase) await loadScript('vendor/supabase.js');
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    const s = (await sb.auth.getSession()).data.session;
+    if (s) { const pid = ok(await sb.rpc('whoami')); if (pid) { session = pid; await api.load(); live(); } }
+  } catch (e) { console.error(e); session = null; setTimeout(() => toast(errText(e), 1), 50); }
+  render();
+}
+boot();
 try { if ('serviceWorker' in navigator && window.top === window.self && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
 }
