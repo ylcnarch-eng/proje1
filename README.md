@@ -84,6 +84,13 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - Sorun ve malzeme taleplerini takip etme
 - **Teklifler (şantiye öncesi):** iş kalemleri, gidecek malzeme, metraj (m², m, adet…) ve malzemeyi kimin alacağı yazılır, ustalar davet edilir. Gelen fiyatlar kalem kalem yan yana karşılaştırılır, en düşükler yeşil gösterilir. Seçilen teklif kabul edilir, istenirse tek dokunuşla projeye görev olarak eklenir.
 
+### Kişi ekleme ve davet
+- Panelde ve Kişiler sayfasında büyük **Müşteri ekle** / **Usta ekle** düğmeleri; usta için uzmanlık tek dokunuşla seçilir.
+- Kaydedince **davet ekranı** açılır: büyük giriş kodu, kişinin numarasına hazır mesajla **WhatsApp**, SMS, kopyala, paylaş.
+- Sunucu modunda mesajdaki bağlantı (`…#k=KOD`) kişiyi **kendiliğinden giriş yaptırır**; yanınızdaysa **QR kodu** telefon kamerasıyla okutması yeter.
+- Yeni proje açarken listede olmayan müşteri aynı formdan eklenir.
+- Kişi kartından düzenleme, yeni kod, daveti yeniden gönderme ve kaldırma.
+
 ### Teklifler kimde görünür
 - **Mimar:** bütün talepleri ve bütün fiyatları görür.
 - **Usta:** yalnızca davet edildiği talepleri ve **yalnızca kendi fiyatını** görür. Son günden sonra ya da talep kapanınca fiyatını değiştiremez.
@@ -152,11 +159,12 @@ Mağazaya koymak isterseniz aynı kod **Capacitor** ile yerel uygulamaya sarıla
 
 ## Sunucu modu (Supabase)
 
-Uygulama iki modda çalışır:
+Uygulama üç modda çalışır:
 
 | Mod | Ne zaman | Veriler |
 |---|---|---|
 | **Deneme** | `config.js` boşken | Her cihazın kendi içinde, örnek verilerle |
+| **Claude bulutu** | Claude'daki önizleme sayfasında açılınca | Claude hesabında; aynı hesapla açılan bilgisayar ve telefon aynı veriyi görür. Deneme ve ofis içi kullanım için |
 | **Sunucu** | `config.js` içine Supabase bilgileri girilince | Ortak sunucuda; herkes aynı veriyi görür, değişiklikler anında diğer telefonlara düşer |
 
 Adım adım kurulum: **[supabase/REHBER.md](supabase/REHBER.md)**. Kurulum yaklaşık 15 dakika sürer ve kod yazmak gerekmez.
