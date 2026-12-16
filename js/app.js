@@ -484,6 +484,7 @@ ${tab === 'admin' && list.length ? `<p style="margin-top:12px"><button class="sm
 function vSettings() {
   return `<div class="wrap sec"><h1>Ayarlar</h1></div><div class="wrap grid">
 <section class="card form"><h2>Onay akışı</h2><label class="switch" for="appr"><span>Usta işi bitirince önce mimar onaylasın</span><input type="checkbox" id="appr" data-a="appr" ${db.settings.approval ? 'checked' : ''}></label><p class="small mute">Kapatırsanız usta “Bitirdim” dediği anda iş tamamlanmış sayılır ve müşteri hemen görür.</p></section>
+<section class="card form" id="appurl"><h2>Uygulama adresi</h2>${LIVE ? `<p class="small mute">Davet mesajlarında bu adres gider. Müşteri ve ustalar bağlantıya dokununca giriş yapar ve telefonlarına kurabilir.</p><p class="ilink">${ic('phone')}<span><b>${esc(appUrl())}</b></span></p>` : `<p class="small mute">Uygulamanın yayındaki adresi (Netlify'ın verdiği, <b>https://</b> ile başlayan adres). WhatsApp davetlerinde bu bağlantı ve telefona kurma adımları gider.</p><form class="row" data-f="appurl" style="flex-wrap:nowrap"><input id="au" name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://ylcn.netlify.app" value="${esc(db.settings.appUrl || '')}" style="flex:1"><button class="pri">Kaydet</button></form>`}</section>
 <section class="card form"><h2>Telefona kurulum</h2><p class="small mute">Müşteri ve ustalarınız uygulamayı telefonlarına kurup ana ekrandan açabilir. Uygulama mağazası gerekmez.</p><div><button data-a="install">${ic('phone')}Nasıl kurulur?</button></div></section>
 ${CLOUD ? `<section class="card form"><h2>Veriler</h2><p class="sync">${ic('cloud')}Claude bulutu · cihazlar arasında eşitleniyor</p><p class="small mute">Veriler Claude hesabınızda saklanır. Bu sayfayı bilgisayarınızda ve telefonunuzda aynı Claude hesabıyla açın: birinde mimar, diğerinde usta ya da müşteri olarak girin. Yapılan her işlem birkaç saniye içinde diğer cihaza düşer.</p><p class="small mute">Bu mod deneme ve ofis içi kullanım içindir. Müşteri ve ustalarınızın kendi telefonlarından girebilmesi için uygulamanın yayında olması gerekir (Netlify ve Supabase).</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="wipe">${ic('trash')}Tüm verileri sil</button></div></section></div>` : LIVE ? `<section class="card form"><h2>Sunucu</h2><p class="small mute">Uygulama ortak sunucuya bağlı. Herkes aynı veriyi görür, değişiklikler diğer telefonlara anında düşer.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button></div></section></div>` : `<section class="card form"><h2>Veriler</h2><p class="small mute">Bu deneme sürümünde veriler yalnızca bu cihazda saklanır.</p><div class="row"><button data-a="copy">${ic('copy')}Verileri kopyala</button><button class="danger" data-a="m" data-id="reset">${ic('undo')}Örnek verilere dön</button></div></section></div>`}`;
 }
@@ -493,9 +494,16 @@ const waNum = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.startsW
 const appUrl = () => location.origin + location.pathname;
 const roleWord = r => r === 'client' ? 'Müşteriyim' : r === 'worker' ? 'Ustayım' : 'Mimarım';
 const roleName = r => ({ client: 'Müşteri', worker: 'Usta', admin: 'Ofis' }[r] || '');
-const inviteText = u => LIVE
-  ? `Merhaba ${u.name}, YLCN Architecture uygulamanız hazır.\n\nGiriş için bu bağlantıya dokunun:\n${appUrl()}#k=${u.pin}\n\nYa da uygulamayı açıp giriş kodunuzu yazın: ${u.pin}\n\nAçtıktan sonra telefonunuza uygulama olarak da kurabilirsiniz.`
-  : `Merhaba ${u.name}, YLCN Architecture uygulamasında "${roleWord(u.role)}" seçip adınıza dokunun ve giriş kodunuzu yazın: ${u.pin}`;
+const cleanUrl = v => { const t = String(v || '').trim().replace(/#.*$/, ''); return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : ''; };
+const shareUrl = () => LIVE ? appUrl() : cleanUrl(db.settings.appUrl);
+const inviteLink = u => LIVE ? `${appUrl()}#k=${u.pin}` : shareUrl();
+const INSTALL_TXT = `Telefonunuza uygulama olarak kurmak için:\n• iPhone: bağlantıyı Safari'de açın → alttaki Paylaş simgesi → "Ana Ekrana Ekle"\n• Android: bağlantıyı Chrome'da açın → sağ üstteki ⋮ → "Uygulamayı yükle"`;
+const inviteText = u => {
+  const link = inviteLink(u), hi = `Merhaba ${u.name}, YLCN Architecture uygulamanız hazır.`;
+  if (LIVE) return `${hi}\n\n1) Bu bağlantıya dokunun, kendiliğinden giriş yapar:\n${link}\n\n2) ${INSTALL_TXT}\n\nGiriş şifreniz: ${u.pin}\n(Ana ekrandaki simgeden ilk açışta bu şifreyi bir kez yazmanız gerekebilir.)`;
+  if (link) return `${hi}\n\n1) Uygulamayı açın:\n${link}\n\n2) ${INSTALL_TXT}\n\n3) "${roleWord(u.role)}" seçip adınıza dokunun ve şifrenizi yazın: ${u.pin}`;
+  return `${hi} Uygulamada "${roleWord(u.role)}" seçip adınıza dokunun ve şifrenizi yazın: ${u.pin}`;
+};
 const randPin = () => { let c; do c = Array.from({ length: CODE_LEN }, () => Math.floor(Math.random() * 10)).join(''); while (/^(\d)\1+$/.test(c) || db.users.some(x => String(x.pin) === c)); return c; };
 const pinField = (val, isNew) => `<div class="pinbox"><label for="upin"><span>${isNew ? 'Giriş şifresi' : 'Yeni giriş şifresi'} <span class="mute" style="font-weight:400">· ${CODE_LEN} rakam, siz belirleyin</span></span><input id="upin" name="pin" class="pinin" required inputmode="numeric" pattern="[0-9]{${CODE_LEN}}" minlength="${CODE_LEN}" maxlength="${CODE_LEN}" autocomplete="off" value="${esc(val)}" placeholder="${'0'.repeat(CODE_LEN)}"></label><button type="button" class="ghost" data-a="rndpin">${ic('dice')}Rastgele</button></div>`;
 const pinErr = (pin, id) => !new RegExp(`^\\d{${CODE_LEN}}$`).test(pin) ? `Şifre ${CODE_LEN} rakam olmalı.` : db.users.some(x => String(x.pin) === pin && x.id !== id) ? 'Bu şifre başka bir kişide kullanılıyor. Başka bir şifre seçin.' : '';
@@ -686,7 +694,8 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
   if (k === 'install') {
     const ios = `<section class="card form" style="box-shadow:none"><h3>iPhone / iPad</h3><ol class="howto"><li><span class="ico">${ic('share')}</span><span><b>Safari</b> ile açın ve alttaki <b>Paylaş</b> simgesine dokunun.</span></li><li><span class="ico">${ic('plus')}</span><span>Listeyi kaydırıp <b>Ana Ekrana Ekle</b>'ye dokunun.</span></li><li><span class="ico">${ic('check')}</span><span>Sağ üstte <b>Ekle</b>'ye dokunun. YLCN simgesi ana ekranda.</span></li></ol></section>`;
     const and = `<section class="card form" style="box-shadow:none"><h3>Android</h3><ol class="howto"><li><span class="ico">${ic('more')}</span><span><b>Chrome</b> ile açın ve sağ üstteki <b>⋮</b> menüsüne dokunun.</span></li><li><span class="ico">${ic('phone')}</span><span><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>'yi seçin.</span></li><li><span class="ico">${ic('check')}</span><span><b>Yükle</b>'ye dokunun. YLCN uygulama listenizde.</span></li></ol></section>`;
-    return sheet('Telefona kur', `<p class="mute">Kurulunca YLCN simgesiyle ana ekrandan açılır, tam ekran çalışır, internet zayıfken bile açılır.</p>${isIOS ? ios + and : and + ios}`);
+    const me0 = me(), remind = me0 && ui.justLinked ? `<p class="note soft">${ic('lock')}<span>Ana ekrandaki simgeden ilk açışta şifrenizi bir kez daha yazmanız gerekebilir: <b>${esc(ui.justLinked)}</b></span></p>` : '';
+    return sheet('Telefona kur', `<p class="mute">Kurulunca YLCN simgesiyle ana ekrandan açılır, tam ekran çalışır, internet zayıfken bile açılır.</p>${remind}${isIOS ? ios + and : and + ios}<button class="ghost" data-a="close">Şimdi değil</button>`);
   }
   if (k === 'tender') {
     const t = tender(id) || { title: '', projectId: '', site: '', trade: '', desc: '', deadline: plus(5), items: [newItem()], invited: [] };
@@ -742,14 +751,16 @@ ${e ? `<p class="small mute">Şifre: <b>${esc(e.pin)}</b> · <button type="butto
     const p = db.users.find(x => x.id === id); if (!p) return '';
     const fresh = ui.fresh === id, enc = encodeURIComponent(inviteText(p)), wn = waNum(p.phone), tel = String(p.phone || '').replace(/[^\d+]/g, '');
     const steps = LIVE ? [['send', 'WhatsApp mesajındaki bağlantıya dokunur.'], ['checkc', 'Uygulama açılır ve kendiliğinden giriş yapar.'], ['phone', 'İsterse ana ekrana uygulama olarak kurar.']]
-      : [['phone', 'Uygulamayı açar.'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu kodu yazar.']];
+      : inviteLink(p) ? [['send', 'Mesajdaki bağlantıya dokunup uygulamayı açar.'], ['phone', 'Telefonuna uygulama olarak kurar (Ana Ekrana Ekle).'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu şifreyi yazar.']]
+      : [['phone', 'Uygulamayı açar.'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu şifreyi yazar.']];
     return sheet(fresh ? 'Kişi eklendi' : 'Davet gönder', `<div class="invite">
-${fresh ? `<p class="okline">${ic('checkc')}<span><b>${esc(p.name)}</b> eklendi. Şimdi giriş kodunu gönderin.</span></p>` : person(p, roleName(p.role) + (p.phone ? ' · ' + p.phone : ''))}
+${fresh ? `<p class="okline">${ic('checkc')}<span><b>${esc(p.name)}</b> eklendi. Şimdi uygulamayı ve şifresini gönderin.</span></p>` : person(p, roleName(p.role) + (p.phone ? ' · ' + p.phone : ''))}
 <div><div class="code" aria-label="Giriş kodu ${esc(p.pin)}">${[...String(p.pin)].map(c => `<b>${esc(c)}</b>`).join('')}</div><p class="small mute center">Giriş şifresi</p></div>
 ${LIVE ? `<div class="qr" id="qr" data-id="${p.id}"></div><p class="small mute center" style="margin-top:-6px">Yanınızdaysa telefon kamerasıyla okutsun, doğrudan giriş yapar.</p>` : ''}
 <ol class="isteps">${steps.map(([i, t]) => `<li><span class="ico">${ic(i)}</span><span>${t}</span></li>`).join('')}</ol>
 <a class="btn wa lg" href="https://wa.me/${wn}?text=${enc}" target="_blank" rel="noopener">${ic('wa')}WhatsApp ile gönder</a>
 <div class="ibtns">${tel ? `<a class="btn" href="sms:${esc(tel)}?&body=${enc}">${ic('chat')}SMS</a>` : ''}<button data-a="icopy" data-id="${p.id}">${ic('copy')}Kopyala</button>${navigator.share ? `<button data-a="ishare" data-id="${p.id}">${ic('share')}Paylaş</button>` : ''}</div>
+${inviteLink(p) ? `<p class="ilink">${ic('phone')}<span><b>Mesajda uygulama bağlantısı ve telefona kurma adımları var.</b><span class="mute">${esc(inviteLink(p))}</span></span></p>` : `<p class="note">${ic('alert')}<span><b>Mesajda uygulama bağlantısı yok.</b> Müşterinin uygulamayı açıp telefonuna kurabilmesi için önce uygulamanın internet adresini girin. <button class="linkbtn" data-a="seturl">Uygulama adresini ekle</button></span></p>`}
 ${!wn ? `<p class="small mute">Telefon numarası yok: WhatsApp açılınca kişiyi kendiniz seçin. <button class="linkbtn" data-a="m" data-id="pedit:${p.id}">Numara ekle</button></p>` : ''}
 ${!LIVE ? `<p class="note soft small">${CLOUD ? 'Deneme modu: bu kod şimdilik yalnızca bu sayfayı açtığınız cihazlarda çalışır. Müşteri ve ustaların kendi telefonlarından girmesi için uygulamanın yayında olması gerekir.' : 'Deneme modu: veriler yalnızca bu cihazda. Davet, uygulama yayına alınınca işe yarar.'}</p>` : ''}
 ${fresh && p.role === 'client' ? `<button class="pri lg" data-a="newproj" data-id="${p.id}">${ic('folder')}Bu müşteri için proje aç</button>` : ''}
@@ -1026,7 +1037,9 @@ async function tryLogin() {
     if (pid) {
       session = pid; if (!LIVE) try { localStorage.setItem(skey(), pid); } catch (e) { }
       if (LIVE) { await api.load(); live(); }
-      ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; busy = false; go(); return;
+      ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; busy = false; go();
+      if (ui.afterLogin) { ui.modal = ui.afterLogin; ui.afterLogin = null; render(); }
+      return;
     }
     ui.pin = ''; render(); const d = $('#dots'); if (d) d.classList.add('err'); toast('Kod hatalı, tekrar deneyin.', 1);
   } catch (e) { ui.pin = ''; render(); toast(errText(e), 1); }
@@ -1051,7 +1064,7 @@ const A = {
   tab: id => { ui.tab = id; ui.modal = null; render(); },
   logout: async () => { try { await api.logout(); } catch (e) { } session = null; ui.view = ''; ui.pick = null; ui.lr = null; ui.pin = ''; ui.modal = null; if (LIVE) db = blank(); else try { localStorage.removeItem(skey()); } catch (e) { } render(); scrollTo(0, 0); },
   notes: async () => { ui.modal = 'notes'; render(); if (db.notes.some(n => n.userId === session && !n.read)) { db.notes.forEach(n => { if (n.userId === session) n.read = true; }); try { await api.readNotes(); save(); } catch (e) { } } },
-  m: id => { ui.modal = id; ui.draft = []; render(); },
+  m: id => { if (/^invite:/.test(id)) ui.fresh = null; ui.modal = id; ui.draft = []; render(); },
   close: () => { ui.modal = null; dirty = false; render(); },
   photo: id => { ui.modal = 'photo:' + id; render(); },
   approve: id => { ui.modal = null; run(() => api.approve(id), 'Onaylandı. Müşteri bilgilendirildi.'); },
@@ -1068,6 +1081,7 @@ const A = {
   deluser: id => { ui.modal = null; const n = user(id).name; run(() => api.delUser(id), `${n} çıkarıldı. Şifresi artık çalışmaz.`); },
   newcode: id => { ui.modal = null; const n = user(id).name; run(() => api.newCode(id), c => `${n} için yeni kod: ${c}`).then(() => { if (db.users.some(x => x.id === id) && !ui.modal) { ui.fresh = null; ui.modal = 'invite:' + id; render(); } }); },
   ptab: id => { ui.ptab = id; render(); },
+  seturl: () => { ui.modal = null; ui.view = 'ayarlar'; render(); const el = $('#au'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } },
   rndpin: (id, el) => { const i = el.closest('form')?.querySelector('#upin'); if (i) { i.value = randPin(); i.focus(); } },
   icopy: async id => { try { await navigator.clipboard.writeText(inviteText(user(id))); toast('Davet mesajı kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
   ishare: async id => { try { await navigator.share({ title: 'YLCN Architecture', text: inviteText(user(id)) }); } catch (e) { } },
@@ -1106,6 +1120,11 @@ const F = {
     if (pe) { toast(pe, 1); return $('#upin')?.focus(); }
     const n = user(id).name; ui.modal = null;
     run(() => api.newCode(id, pin), `${n} için yeni şifre kaydedildi.`).then(() => { if (db.users.some(x => x.id === id && String(x.pin) === pin) && !ui.modal) { ui.fresh = null; ui.modal = 'invite:' + id; render(); } });
+  },
+  appurl: d => {
+    const raw = String(d.url || '').trim(), u = cleanUrl(raw);
+    if (raw && !u) return toast('Adres https:// ile başlamalı. Örn. https://ylcn.netlify.app', 1);
+    run(async () => { db.settings.appUrl = u; await api.setApproval(db.settings.approval); }, u ? 'Uygulama adresi kaydedildi. Davetlerde bu bağlantı gidecek.' : 'Uygulama adresi kaldırıldı.');
   },
   setup: d => {
     const name = d.name.trim(), pin = String(d.pin || '').trim();
@@ -1319,7 +1338,7 @@ async function boot() {
     if (s) { const pid = ok(await sb.rpc('whoami')); if (pid) { session = pid; await api.load(); live(); } }
   } catch (e) { console.error(e); session = null; setTimeout(() => toast(errText(e), 1), 50); }
   const hk = (location.hash.match(/k=(\d{8})/) || [])[1];
-  if (hk) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (!session && sb) { ui.pin = hk; render(); return tryLogin(); } }
+  if (hk) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (!session && sb) { ui.pin = hk; if (!standalone()) { ui.afterLogin = 'install'; ui.justLinked = hk; } render(); return tryLogin(); } }
   render();
 }
 boot();

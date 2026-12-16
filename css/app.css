@@ -439,3 +439,7 @@ div.items{display:grid;gap:12px}
 .pinfo .chip::before{display:none}
 .pinfo .chip svg.i{width:15px;height:15px}
 .pri.danger{background:var(--red);border-color:var(--red);color:light-dark(#fff,#2a0b0d)}
+.ilink{display:flex;gap:10px;align-items:flex-start;background:var(--blue-bg);border-radius:12px;padding:12px;font-size:14px}
+.ilink svg.i{color:var(--blue);flex:none}
+.ilink>span{display:grid;gap:2px;min-width:0}
+.ilink .mute{overflow-wrap:anywhere}

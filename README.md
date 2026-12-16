@@ -86,6 +86,7 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 
 ### Kişi ekleme ve davet
 - Panelde ve Kişiler sayfasında büyük **Müşteri ekle** / **Usta ekle** düğmeleri; usta için uzmanlık tek dokunuşla seçilir.
+- WhatsApp davetinde **uygulamanın bağlantısı ve iPhone/Android'e kurma adımları** gider. Sunucu modunda adres kendiliğinden bulunur; deneme modunda Ayarlar → **Uygulama adresi**'ne Netlify adresi yazılır. Bağlantıyla giren kişiye kurulum penceresi kendiliğinden açılır.
 - Kaydedince **davet ekranı** açılır: büyük giriş kodu, kişinin numarasına hazır mesajla **WhatsApp**, SMS, kopyala, paylaş.
 - Sunucu modunda mesajdaki bağlantı (`…#k=KOD`) kişiyi **kendiliğinden giriş yaptırır**; yanınızdaysa **QR kodu** telefon kamerasıyla okutması yeter.
 - Yeni proje açarken listede olmayan müşteri aynı formdan eklenir.
