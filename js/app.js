@@ -481,7 +481,8 @@ const appUrl = () => location.origin + location.pathname;
 const roleWord = r => r === 'client' ? 'Müşteriyim' : r === 'worker' ? 'Ustayım' : 'Mimarım';
 const roleName = r => ({ client: 'Müşteri', worker: 'Usta', admin: 'Ofis' }[r] || '');
 const cleanUrl = v => { const t = String(v || '').trim().replace(/#.*$/, ''); return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : ''; };
-const shareUrl = () => LIVE ? appUrl() : cleanUrl(db.settings.appUrl);
+const isClaudeUrl = u => /\bclaude\.(ai|site)\b/i.test(u || '');
+const shareUrl = () => { const u = LIVE ? appUrl() : cleanUrl(db.settings.appUrl); return isClaudeUrl(u) ? '' : u; };
 const inviteLink = u => LIVE ? `${appUrl()}#k=${u.pin}&t=${normPhone(u.phone)}` : shareUrl();
 const INSTALL_TXT = `Telefonunuza uygulama olarak kurmak için:\n• iPhone: bağlantıyı Safari'de açın → alttaki Paylaş simgesi → "Ana Ekrana Ekle"\n• Android: bağlantıyı Chrome'da açın → sağ üstteki ⋮ → "Uygulamayı yükle"`;
 const inviteText = u => {
@@ -1118,6 +1119,7 @@ const F = {
   appurl: d => {
     const raw = String(d.url || '').trim(), u = cleanUrl(raw);
     if (raw && !u) return toast('Adres https:// ile başlamalı. Örn. https://ylcn.netlify.app', 1);
+    if (isClaudeUrl(u)) return toast('Claude bağlantısı yalnızca sizin hesabınızla açılır, müşteriler açamaz. Netlify adresini yazın (…netlify.app).', 1);
     run(async () => { db.settings.appUrl = u; await api.setApproval(db.settings.approval); }, u ? 'Uygulama adresi kaydedildi. Davetlerde bu bağlantı gidecek.' : 'Uygulama adresi kaldırıldı.');
   },
   login: d => {
