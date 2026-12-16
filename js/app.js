@@ -38,7 +38,7 @@ function shot(kind, label) {
 /* ---------- örnek veri ---------- */
 function seed() {
   const users = [
-    { id: 'u1', name: 'YLCN Mimarlık', role: 'admin', pin: '1234', phone: '0555 000 00 01' },
+    { id: 'u1', name: 'YLCN Mimarlık', role: 'admin', pin: '1447', phone: '0553 754 59 29' },
     { id: 'u2', name: 'Ayşe Demir', role: 'client', pin: '2468', phone: '0555 000 11 22' },
     { id: 'u3', name: 'Mehmet Kaya', role: 'client', pin: '1357', phone: '0555 000 33 44' },
     { id: 'u4', name: 'Hasan Yıldız', role: 'worker', trade: 'Elektrik', pin: '1111', phone: '0555 000 55 66' },
@@ -137,7 +137,7 @@ let CLOUD = false;   // Claude bulutu: aynı Claude hesabıyla açılan cihazlar
 const blank = () => ({ v: 1, settings: { approval: true }, users: [], projects: [], phases: [], tasks: [], payments: [], changes: [], messages: [], issues: [], logs: [], notes: [], tenders: [], bids: [] });
 let sb = null, db;
 if (LIVE) db = blank();
-else { try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 1) db = seed(); }
+else { try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 1) db = seed(); fixAdmin(); }
 if (!LIVE && !db.tenders) { // eski cihaz verisine teklif örneklerini ekle
   if (!db.users.some(x => x.id === 'u8')) db.users.push({ id: 'u8', name: 'Emre Koç', role: 'worker', trade: 'Seramik', pin: '5555', phone: '0555 000 56 78' });
   const has = ['u4', 'u5', 'u6'].every(id => db.users.some(x => x.id === id)) && ['p1', 'p2'].every(id => db.projects.some(x => x.id === id));
@@ -228,6 +228,7 @@ function projProg(pid) {
 const curPhase = pid => phasesOf(pid).find(f => phaseProg(f) < 1);
 function notify(ids, text, kind = 'bell') { [].concat(ids).filter(Boolean).forEach(userId => db.notes.push({ id: uid(), userId, text, kind, at: Date.now(), read: false })); }
 function log(projectId, text) { db.logs.push({ id: uid(), projectId, text, at: Date.now() }); }
+function fixAdmin() { const a = db.users.find(u => u.id === 'u1' && u.role === 'admin' && u.pin === '1234' && normPhone(u.phone) === '5550000001'); if (a) { a.pin = '1447'; a.phone = '0553 754 59 29'; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { } } }
 const admins = () => db.users.filter(u => u.role === 'admin').map(u => u.id);
 let tt = 0;
 function toast(m, err) { const t = $('#toast'); if (!t) return; t.classList.toggle('err', !!err); t.innerHTML = ic(err ? 'alert' : 'checkc') + '<span></span>'; t.lastChild.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -294,7 +295,7 @@ function vLogin() {
   }
   const R = ROLES.find(r => r[0] === ui.lr);
   let lp = ''; try { lp = localStorage.getItem(PKEY) || ''; } catch (e) { }
-  const demo = !LIVE && (!CLOUD || db.settings.sample) ? db.users.filter(u => u.phone && u.role === ui.lr) : [];
+  const demo = !LIVE && (!CLOUD || db.settings.sample) ? db.users.filter(u => u.phone && u.role === ui.lr && u.role !== 'admin') : [];
   const right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button>
 <div class="lrole"><span class="ico">${ic(R[3])}</span><div><h2>${esc(R[1])}</h2><p class="mute">Telefon numaranızı ve size verilen şifreyi yazın.</p></div></div>
 <form class="form" data-f="login" autocomplete="on">
@@ -465,7 +466,7 @@ function vPeople() {
 <div class="wrap"><div class="addbig"><button data-a="m" data-id="person:client"><span class="ico">${ic('home')}</span><span><b>Müşteri ekle</b><small>Projesini telefonundan takip etsin</small></span>${ic('plus')}</button><button data-a="m" data-id="person:worker"><span class="ico amber">${ic('tool')}</span><span><b>Usta ekle</b><small>Görevlerini ve teklif taleplerini görsün</small></span>${ic('plus')}</button></div>
 <div class="seg" role="tablist">${['worker', 'client', 'admin'].map(r => `<button role="tab" aria-selected="${r === tab}" class="${r === tab ? 'on' : ''}" data-a="ptab" data-id="${r}">${RT[r][0]}<span class="n">${db.users.filter(u => u.role === r).length}</span></button>`).join('')}</div>
 <section class="card plist">${list.map(u => `<div class="prow"><button class="ghost pmain" data-a="m" data-id="pinfo:${u.id}" aria-label="${esc(u.name)} ayrıntıları">${person(u, sub(u))}</button><button class="sm" data-a="m" data-id="invite:${u.id}">${ic('send')}Davet</button>${u.id !== session ? `<button class="sm ghost iconbtn danger" data-a="m" data-id="deluser:${u.id}" aria-label="${esc(u.name)} kişisini çıkar">${ic('trash')}</button>` : ''}</div>`).join('') || empty(RT[tab][1], `Henüz ${RT[tab][2]} yok.`, `<button class="pri" data-a="m" data-id="person:${tab}">${ic('plus')}${tab === 'admin' ? 'Ofis çalışanı' : RT[tab][0].slice(0, -3)} ekle</button>`)}</section>
-${tab === 'admin' && list.length ? `<p style="margin-top:12px"><button class="sm ghost" data-a="m" data-id="person:admin">${ic('plus')}Ofis çalışanı ekle</button></p>` : ''}</div>`;
+${tab === 'admin' ? `<p class="small mute" style="margin-top:12px">Yönetici tek kişidir: kişi ekleme, çıkarma ve şifre belirleme yalnızca bu hesapla yapılır.</p>` : ''}</div>`;
 }
 function vSettings() {
   return `<div class="wrap sec"><h1>Ayarlar</h1></div><div class="wrap grid">
@@ -723,11 +724,11 @@ ${can ? `<button class="pri lg">${ic('send')}${has ? 'Teklifi güncelle' : 'Tekl
   if (k === 'pay') return sheet('Ödeme ekle', `<form class="form" data-f="pay"><label for="yt">Başlık<input id="yt" name="title" required placeholder="Örn. İnce işler hakedişi"></label><div class="two"><label for="ya">Tutar (TL)<input id="ya" name="amount" type="number" min="0" inputmode="numeric" required></label><label for="yd">Vade<input id="yd" type="date" name="due" value="${plus(30)}" required></label></div><button class="pri lg">${ic('check')}Kaydet</button></form>`);
   if (k === 'change') return sheet('Ek iş teklifi', `<form class="form" data-f="change"><label for="ct">Ek iş<input id="ct" name="title" required placeholder="Örn. Balkona deck kaplama"></label><label for="cd">Açıklama<textarea id="cd" name="desc"></textarea></label><div class="two"><label for="cc">Ek maliyet (TL)<input id="cc" name="cost" type="number" min="0" inputmode="numeric" required></label><label for="cy">Süreye etkisi (gün)<input id="cy" name="days" type="number" min="0" inputmode="numeric" value="0"></label></div><p class="small mute">Müşteriye bildirim gider. Onaylarsa tutar hesaba eklenir.</p><button class="pri lg">${ic('send')}Müşteriye gönder</button></form>`);
   if (k === 'person' || k === 'pedit') {
-    const e = k === 'pedit' ? db.users.find(x => x.id === id) : null, role = e ? e.role : (['client', 'worker', 'admin'].includes(id) ? id : 'worker');
+    const e = k === 'pedit' ? db.users.find(x => x.id === id) : null, role = e ? e.role : (['client', 'worker'].includes(id) ? id : 'worker');
     const v = e || { name: '', phone: '', trade: '' };
     const title = e ? 'Kişiyi düzenle' : role === 'client' ? 'Müşteri ekle' : role === 'worker' ? 'Usta ekle' : 'Ofis çalışanı ekle';
     return sheet(title, `<form class="form" data-f="person" data-id="${e ? e.id : ''}">
-${e ? person(e, roleName(e.role)) : `<div class="rolepick" role="radiogroup" aria-label="Kim">${[['client', 'Müşteri', 'home'], ['worker', 'Usta', 'tool'], ['admin', 'Ofis', 'building']].map(([r, l, i]) => `<label><input type="radio" name="role" value="${r}" ${r === role ? 'checked' : ''}><span>${ic(i)}${l}</span></label>`).join('')}</div>`}
+${e ? person(e, roleName(e.role)) : `<div class="rolepick" role="radiogroup" aria-label="Kim">${[['client', 'Müşteri', 'home'], ['worker', 'Usta', 'tool']].map(([r, l, i]) => `<label><input type="radio" name="role" value="${r}" ${r === role ? 'checked' : ''}><span>${ic(i)}${l}</span></label>`).join('')}</div>`}
 <label for="un">Ad soyad<input id="un" name="name" required maxlength="80" autocomplete="off" value="${esc(v.name)}" placeholder="${role === 'client' ? 'Örn. Ayşe Demir' : 'Örn. Ali Çelik'}"></label>
 <label for="up"><span>Cep telefonu <span class="mute" style="font-weight:400">· giriş ve WhatsApp daveti için</span></span><input id="up" name="phone" type="tel" inputmode="tel" autocomplete="off" required maxlength="20" value="${esc(v.phone || '')}" placeholder="05xx xxx xx xx"></label>
 <div class="tradebox"${role === 'worker' ? '' : ' hidden'}><span class="lbl">Uzmanlığı</span><div class="pills">${TRADES.map(t => `<label><input type="radio" name="tradeSel" value="${esc(t)}" ${v.trade === t ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div><label for="utr">Listede yoksa yazın<input id="utr" name="trade" maxlength="60" value="${esc(TRADES.includes(v.trade) ? '' : (v.trade || ''))}" placeholder="Örn. Mermer"></label></div>
@@ -1172,7 +1173,7 @@ const F = {
     ui.modal = null; run(() => api.bid(t.id, { prices, days: Math.max(0, Math.min(3650, parseInt(d.days, 10) || 0)), note: (d.note || '').trim() }), 'Teklifin mimara gönderildi.');
   },
   person: (d, f) => {
-    const id = f.dataset.id, role = id ? user(id).role : d.role;
+    const id = f.dataset.id, role = id ? user(id).role : (d.role === 'client' ? 'client' : 'worker');
     const name = (d.name || '').trim(); if (!name) return toast('Ad soyad yazın.', 1);
     if (phoneErr(d.phone)) { toast(phoneErr(d.phone), 1); return $('#up')?.focus(); }
     const v = { name, phone: (d.phone || '').trim(), trade: role === 'worker' ? ((d.trade || '').trim() || d.tradeSel || '') : '' };

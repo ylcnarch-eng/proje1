@@ -501,6 +501,7 @@ language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
   if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
+  if p_role not in ('client', 'worker') then raise exception 'Yalnızca müşteri ya da usta eklenebilir; yönetici tek kişidir.'; end if;
   if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   insert into profiles (name, role, trade, phone) values (trim(p_name), p_role, coalesce(p_trade, ''), coalesce(p_phone, '')) returning code into c;
   return c;
@@ -533,6 +534,7 @@ language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
   if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
+  if p_role not in ('client', 'worker') then raise exception 'Yalnızca müşteri ya da usta eklenebilir; yönetici tek kişidir.'; end if;
   if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   if coalesce(p_code, '') = '' then return public.add_person(p_name, p_role, p_trade, p_phone); end if;
   perform public.check_code(p_code);
@@ -785,5 +787,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- İlk yönetici hesabı. Aşağıda çıkan 8 haneli kod sizin giriş kodunuzdur.
 -- ---------------------------------------------------------------------
-insert into public.profiles (name, role) values ('YLCN Mimarlık', 'admin');
+-- Yönetici tek kişidir: ikinci bir yönetici hesabı açılamaz.
+create unique index if not exists profiles_one_admin on public.profiles (role) where role = 'admin';
+insert into public.profiles (name, role, phone) values ('YLCN Mimarlık', 'admin', '0553 754 59 29');
 select name as "Hesap", code as "Giriş şifreniz" from public.profiles where role = 'admin';

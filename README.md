@@ -17,11 +17,11 @@ python3 -m http.server 8000
 # tarayıcıda http://localhost:8000
 ```
 
-Örnek hesaplar (PIN kodları giriş ekranında da yazar):
+Örnek hesaplar (müşteri ve usta şifreleri giriş ekranındaki "Deneme hesapları" bölümünde de yazar; yönetici şifresi yazmaz):
 
 | Rol | Kişi | PIN |
 |---|---|---|
-| Mimar / Yönetici | YLCN Mimarlık | 1234 |
+| Yönetici (tek kişi) | YLCN Mimarlık | sahibine özel |
 | Müşteri | Ayşe Demir (Yalıkavak Villa) | 2468 |
 | Müşteri | Mehmet Kaya (Moda Daire) | 1357 |
 | Usta | Hasan Yıldız (Elektrik) | 1111 |
