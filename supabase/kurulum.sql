@@ -28,6 +28,7 @@ create table public.profiles (
   role text not null check (role in ('admin', 'client', 'worker')),
   trade text not null default '',
   phone text not null default '',
+  owner boolean not null default false,
   code text not null unique default public.new_code(),
   created_at timestamptz not null default now()
 );
@@ -169,6 +170,12 @@ language sql stable security definer set search_path = public as $$
   select coalesce(public.my_role() = 'admin', false)
 $$;
 
+-- Uygulamanın sahibi (tek yönetici): kişi, mimar ekleyip çıkarabilen ve şifre belirleyebilen tek hesap
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select owner from profiles where id = public.me() and role = 'admin'), false)
+$$;
+
 create or replace function public.client_of(p uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from projects where id = p and client_id = public.me())
@@ -230,7 +237,26 @@ language sql stable security definer set search_path = public as $$
                   or (t.worker_id = public.me() and p.client_id = pid)))
 $$;
 create policy profiles_read on public.profiles for select to authenticated using (public.visible_profile(id));
-create policy profiles_admin on public.profiles for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy profiles_owner on public.profiles for all to authenticated using (public.is_owner()) with check (public.is_owner());
+
+-- Sahip hesabı silinemez, rolü ve sahiplik işareti değiştirilemez; ikinci bir sahip olamaz
+create or replace function public.guard_owner() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.owner then raise exception 'Yönetici hesabı silinemez.'; end if;
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and (new.owner is distinct from old.owner or (old.owner and new.role <> 'admin')) then
+    raise exception 'Yönetici hesabının yetkisi değiştirilemez.';
+  end if;
+  if tg_op = 'INSERT' and new.owner and exists (select 1 from profiles where owner) then
+    raise exception 'Yönetici tek kişidir.';
+  end if;
+  return new;
+end $$;
+create trigger profiles_guard_owner before insert or update or delete on public.profiles
+  for each row execute function public.guard_owner();
 
 -- devices ve login_attempts: doğrudan erişim yok (yalnızca fonksiyonlar)
 
@@ -488,11 +514,12 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- Kişi listesi: kod ve telefon yalnızca mimara gösterilir
-create or replace function public.people() returns table (id uuid, name text, role text, trade text, phone text, code text)
+create or replace function public.people() returns table (id uuid, name text, role text, trade text, phone text, code text, owner boolean)
 language sql stable security definer set search_path = public as $$
   select p.id, p.name, p.role, p.trade,
          case when public.is_admin() or p.id = public.me() then p.phone end,
-         case when public.is_admin() then p.code end
+         case when public.is_owner() then p.code end,
+         p.owner
   from profiles p where public.visible_profile(p.id) order by p.created_at
 $$;
 
@@ -500,8 +527,8 @@ create or replace function public.add_person(p_name text, p_role text, p_trade t
 language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
-  if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
-  if p_role not in ('client', 'worker') then raise exception 'Yalnızca müşteri ya da usta eklenebilir; yönetici tek kişidir.'; end if;
+  if not public.is_owner() then raise exception 'Kişi ekleme yalnızca yönetici hesabıyla yapılır.'; end if;
+  if p_role not in ('client', 'worker', 'admin') then raise exception 'Geçersiz rol.'; end if;
   if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   insert into profiles (name, role, trade, phone) values (trim(p_name), p_role, coalesce(p_trade, ''), coalesce(p_phone, '')) returning code into c;
   return c;
@@ -512,7 +539,7 @@ create or replace function public.new_login_code(p_id uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
-  if not public.is_admin() then raise exception 'Yalnızca mimar yeni kod verebilir.'; end if;
+  if not public.is_owner() then raise exception 'Şifre belirleme yalnızca yönetici hesabıyla yapılır.'; end if;
   update profiles set code = public.new_code() where id = p_id returning code into c;
   delete from devices where profile_id = p_id and user_id <> auth.uid();
   return c;
@@ -533,8 +560,8 @@ create or replace function public.add_person(p_name text, p_role text, p_trade t
 language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
-  if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
-  if p_role not in ('client', 'worker') then raise exception 'Yalnızca müşteri ya da usta eklenebilir; yönetici tek kişidir.'; end if;
+  if not public.is_owner() then raise exception 'Kişi ekleme yalnızca yönetici hesabıyla yapılır.'; end if;
+  if p_role not in ('client', 'worker', 'admin') then raise exception 'Geçersiz rol.'; end if;
   if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   if coalesce(p_code, '') = '' then return public.add_person(p_name, p_role, p_trade, p_phone); end if;
   perform public.check_code(p_code);
@@ -547,7 +574,7 @@ create or replace function public.set_login_code(p_id uuid, p_code text) returns
 language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
-  if not public.is_admin() then raise exception 'Yalnızca mimar şifre belirleyebilir.'; end if;
+  if not public.is_owner() then raise exception 'Şifre belirleme yalnızca yönetici hesabıyla yapılır.'; end if;
   perform public.check_code(p_code, p_id);
   update profiles set code = p_code where id = p_id returning code into c;
   if c is null then raise exception 'Kişi bulunamadı.'; end if;
@@ -787,7 +814,7 @@ end $$;
 -- ---------------------------------------------------------------------
 -- İlk yönetici hesabı. Aşağıda çıkan 8 haneli kod sizin giriş kodunuzdur.
 -- ---------------------------------------------------------------------
--- Yönetici tek kişidir: ikinci bir yönetici hesabı açılamaz.
-create unique index if not exists profiles_one_admin on public.profiles (role) where role = 'admin';
-insert into public.profiles (name, role, phone) values ('YLCN Mimarlık', 'admin', '0553 754 59 29');
-select name as "Hesap", code as "Giriş şifreniz" from public.profiles where role = 'admin';
+-- Yönetici (sahip) tek kişidir: ikinci bir sahip hesabı açılamaz.
+create unique index if not exists profiles_one_owner on public.profiles (owner) where owner;
+insert into public.profiles (name, role, phone, owner) values ('YLCN Mimarlık', 'admin', '0553 754 59 29', true);
+select name as "Hesap", code as "Giriş şifreniz" from public.profiles where owner;

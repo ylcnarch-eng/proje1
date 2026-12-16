@@ -21,7 +21,7 @@ python3 -m http.server 8000
 
 | Rol | Kişi | PIN |
 |---|---|---|
-| Yönetici (tek kişi) | YLCN Mimarlık | sahibine özel |
+| Yönetici (sahip, tek kişi) | YLCN Mimarlık | sahibine özel |
 | Müşteri | Ayşe Demir (Yalıkavak Villa) | 2468 |
 | Müşteri | Mehmet Kaya (Moda Daire) | 1357 |
 | Usta | Hasan Yıldız (Elektrik) | 1111 |
@@ -88,6 +88,11 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - Önce **Müşteriyim / Ustayım / Mimarım** seçilir, sonra **cep telefonu numarası** ve mimarın verdiği **şifre** yazılır. Giriş ekranında kimsenin adı listelenmez; seçilen rol hesabın rolüyle eşleşmezse giriş reddedilir.
 - Sunucu modunda müşteriler birbirini hiç göremez: müşteri yalnızca kendini, ofisi ve projesinde çalışan ustaları; usta yalnızca kendini, ofisi ve iş yaptığı projelerin müşterilerini görür (veritabanı kuralı).
 - Kurulumdaki ilk mimar hesabının telefonu boştur; ilk girişte yazılan numara hesaba bağlanır.
+
+### Yönetici ve mimarlar
+- **Yönetici (sahip) tek kişidir.** Müşteri, usta ve mimar ekleyip çıkarabilen, şifre belirleyebilen tek hesap budur. Yönetici hesabı silinemez, yetkisi değiştirilemez.
+- **Mimarları yalnızca yönetici ekler** (Kişiler → Mimar ekle). Mimarlar projeleri yönetir, görev verir, işleri onaylar ve teklif ister; kişi ekleyemez, çıkaramaz, şifreleri göremez.
+- Sunucu modunda bu kurallar veritabanında uygulanır (`is_owner()`, `profiles_guard_owner`).
 
 ### Kişi ekleme ve davet
 - Panelde ve Kişiler sayfasında büyük **Müşteri ekle** / **Usta ekle** düğmeleri; usta için uzmanlık tek dokunuşla seçilir.
