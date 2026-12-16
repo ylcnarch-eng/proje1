@@ -457,7 +457,7 @@ end $$;
 create or replace function public.phone_key(p text) returns text
 language sql immutable set search_path = public as $$ select right(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), 10) $$;
 
-create or replace function public.claim_phone(p_phone text, p_code text) returns uuid
+create or replace function public.claim_phone(p_phone text, p_code text, p_role text default null) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare pid uuid; ph text; rl text; n int; total int;
 begin
@@ -466,7 +466,7 @@ begin
   select count(*) into total from login_attempts where at > now() - interval '10 minutes';
   if n >= 5 or total >= 200 then raise exception 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.'; end if;
   select id, phone, role into pid, ph, rl from profiles where code = p_code;
-  if pid is null or length(public.phone_key(p_phone)) < 10
+  if pid is null or length(public.phone_key(p_phone)) < 10 or (p_role is not null and rl <> p_role)
      or (public.phone_key(ph) = '' and rl <> 'admin')
      or (public.phone_key(ph) <> '' and public.phone_key(ph) <> public.phone_key(p_phone)) then
     insert into login_attempts (user_id) values (auth.uid());
@@ -555,7 +555,7 @@ end $$;
 
 revoke execute on function public.check_code(text, uuid) from public, anon, authenticated;
 revoke execute on function public.claim(text) from public, anon, authenticated;
-grant execute on function public.claim_phone(text, text), public.whoami(), public.leave(), public.people(),
+grant execute on function public.claim_phone(text, text, text), public.whoami(), public.leave(), public.people(),
   public.add_person(text, text, text, text), public.add_person(text, text, text, text, text),
   public.new_login_code(uuid), public.set_login_code(uuid, text) to authenticated;
 

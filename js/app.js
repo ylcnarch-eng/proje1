@@ -285,17 +285,25 @@ const ROLES = [
   ['worker', 'Ustayım', 'Görevlerimi görmek ve işi bildirmek istiyorum', 'tool'],
   ['admin', 'Mimarım / ofisteyim', 'Projeleri yönetmek ve onay vermek istiyorum', 'building']];
 function vLogin() {
+  const inst = !standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : '';
+  const sync = CLOUD ? `<p class="sync">${ic('cloud')}Claude bulutu · bilgisayar ve telefon aynı veriyi görür</p>` : '';
+  if (!ui.lr) {
+    const right = `<div><h2>Hoş geldiniz</h2><p class="mute" style="margin-top:6px">Başlamak için kim olduğunuzu seçin.</p></div>
+<div class="roles">${ROLES.map(([r, t, d, i]) => `<button class="role" data-a="lrole" data-id="${r}"><span class="ico">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span>${ic('next')}</button>`).join('')}</div>${sync}`;
+    return `<div class="login">${hero()}<section class="lform">${right}${inst}</section></div>`;
+  }
+  const R = ROLES.find(r => r[0] === ui.lr);
   let lp = ''; try { lp = localStorage.getItem(PKEY) || ''; } catch (e) { }
-  const demo = !LIVE && (!CLOUD || db.settings.sample) ? db.users.filter(u => u.phone) : [];
-  const right = `<div><h2>Giriş</h2><p class="mute" style="margin-top:6px">Telefon numaranızı ve size verilen şifreyi yazın.</p></div>
+  const demo = !LIVE && (!CLOUD || db.settings.sample) ? db.users.filter(u => u.phone && u.role === ui.lr) : [];
+  const right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button>
+<div class="lrole"><span class="ico">${ic(R[3])}</span><div><h2>${esc(R[1])}</h2><p class="mute">Telefon numaranızı ve size verilen şifreyi yazın.</p></div></div>
 <form class="form" data-f="login" autocomplete="on">
 <label for="lp">Cep telefonunuz<input id="lp" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="05xx xxx xx xx" value="${esc(lp)}"></label>
 <label for="lc">Şifreniz<input id="lc" name="code" type="password" class="pinin" inputmode="numeric" autocomplete="current-password" required pattern="[0-9]{${CODE_LEN}}" minlength="${CODE_LEN}" maxlength="${CODE_LEN}" placeholder="${'•'.repeat(CODE_LEN)}"></label>
 <button class="pri lg">${ic('next')}Giriş yap</button></form>
-<p class="sample">Şifrenizi bilmiyorsanız mimarınızdan isteyin. Bir kez girmeniz yeterli, telefon sizi hatırlar.</p>
-${CLOUD ? `<p class="sync">${ic('cloud')}Claude bulutu · bilgisayar ve telefon aynı veriyi görür</p>` : ''}
-${demo.length ? `<details class="demo"><summary>Deneme hesapları</summary><table><thead><tr><th>Rol</th><th>Telefon</th><th>Şifre</th></tr></thead><tbody>${demo.map(u => `<tr><td>${esc(roleName(u.role))}${u.trade ? ' · ' + esc(u.trade) : ''}</td><td>${esc(u.phone)}</td><td>${esc(u.pin)}</td></tr>`).join('')}</tbody></table></details>` : ''}`;
-  return `<div class="login">${hero()}<section class="lform">${right}${!standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
+<p class="sample">Şifrenizi bilmiyorsanız ${ui.lr === 'admin' ? 'kurulumdaki şifreye bakın' : 'mimarınızdan isteyin'}. Bir kez girmeniz yeterli, telefon sizi hatırlar.</p>
+${demo.length ? `<details class="demo"><summary>Deneme hesapları</summary><table><thead><tr><th>${ui.lr === 'worker' ? 'Uzmanlık' : 'Rol'}</th><th>Telefon</th><th>Şifre</th></tr></thead><tbody>${demo.map(u => `<tr><td>${esc(u.trade || roleName(u.role))}</td><td>${esc(u.phone)}</td><td>${esc(u.pin)}</td></tr>`).join('')}</tbody></table></details>` : ''}`;
+  return `<div class="login step">${hero()}<section class="lform">${right}</section></div>`;
 }
 
 /* ---------- gezinme ---------- */
@@ -828,11 +836,11 @@ function approveLocal(t, by) {
   notify(p.clientId, `${p.name}: "${t.title}" tamamlandı. Proje %${pct(projProg(p.id))} oldu.`);
 }
 const demoApi = {
-  async login(code, phone) {
+  async login(code, phone, role) {
     const n = normPhone(phone); if (n.length < 10) return null;
     let u = db.users.find(x => String(x.pin) === code && normPhone(x.phone) === n);
-    if (!u) { u = db.users.find(x => String(x.pin) === code && x.role === 'admin' && !normPhone(x.phone)); if (u) u.phone = String(phone).trim(); }
-    return u ? u.id : null;
+    if (!u) { u = db.users.find(x => String(x.pin) === code && x.role === 'admin' && !normPhone(x.phone) && (!role || role === 'admin')); if (u) u.phone = String(phone).trim(); }
+    return u && (!role || u.role === role) ? u.id : null;
   },
   async logout() { },
   async load() { },
@@ -931,10 +939,10 @@ async function uploadPhoto(taskId, dataUrl) {
   return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
 }
 const liveApi = {
-  async login(code, phone) {
+  async login(code, phone, role) {
     const s = (await sb.auth.getSession()).data.session;
     if (!s) ok(await sb.auth.signInAnonymously());
-    return ok(await sb.rpc('claim_phone', { p_phone: String(phone || ''), p_code: code }));
+    return ok(await sb.rpc('claim_phone', { p_phone: String(phone || ''), p_code: code, p_role: role || null }));
   },
   async logout() { try { await sb.rpc('leave'); } catch (e) { } try { sb.removeAllChannels(); } catch (e) { } await sb.auth.signOut(); },
   load: loadAll,
@@ -1017,7 +1025,7 @@ async function run(fn, msg) {
 async function tryLogin() {
   if (busy) return; busy = true;
   try {
-    const pid = await api.login(ui.pin, ui.lphone);
+    const pid = await api.login(ui.pin, ui.lphone, ui.lr || null);
     if (pid) {
       session = pid; if (!LIVE) { save(); try { localStorage.setItem(skey(), pid); } catch (e) { } }
       try { localStorage.setItem(PKEY, ui.lphone); } catch (e) { }
@@ -1032,7 +1040,7 @@ async function tryLogin() {
 }
 const A = {
   install: async () => { if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { } installEvt = null; } else { ui.modal = 'install'; render(); } },
-  lrole: id => { ui.lr = id; ui.pick = null; render(); },
+  lrole: id => { ui.lr = id; ui.pick = null; render(); const ph = $('#lp'); (ph && !ph.value ? ph : $('#lc'))?.focus(); },
   pick: id => { ui.pick = id; ui.pin = ''; render(); },
   lback: () => { if (ui.pick) ui.pick = null; else ui.lr = null; ui.pin = ''; render(); },
   key: id => { if (busy) return; if (id === 'del') ui.pin = ui.pin.slice(0, -1); else if (ui.pin.length < CODE_LEN) ui.pin += id; if (ui.pin.length === CODE_LEN) { render(); return tryLogin(); } render(); },

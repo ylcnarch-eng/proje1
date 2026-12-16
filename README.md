@@ -85,7 +85,7 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - **Teklifler (şantiye öncesi):** iş kalemleri, gidecek malzeme, metraj (m², m, adet…) ve malzemeyi kimin alacağı yazılır, ustalar davet edilir. Gelen fiyatlar kalem kalem yan yana karşılaştırılır, en düşükler yeşil gösterilir. Seçilen teklif kabul edilir, istenirse tek dokunuşla projeye görev olarak eklenir.
 
 ### Giriş: telefon numarası + şifre
-- Giriş ekranında kimsenin adı listelenmez. Herkes **cep telefonu numarasını** ve mimarın verdiği **şifreyi** yazarak girer.
+- Önce **Müşteriyim / Ustayım / Mimarım** seçilir, sonra **cep telefonu numarası** ve mimarın verdiği **şifre** yazılır. Giriş ekranında kimsenin adı listelenmez; seçilen rol hesabın rolüyle eşleşmezse giriş reddedilir.
 - Sunucu modunda müşteriler birbirini hiç göremez: müşteri yalnızca kendini, ofisi ve projesinde çalışan ustaları; usta yalnızca kendini, ofisi ve iş yaptığı projelerin müşterilerini görür (veritabanı kuralı).
 - Kurulumdaki ilk mimar hesabının telefonu boştur; ilk girişte yazılan numara hesaba bağlanır.
 
