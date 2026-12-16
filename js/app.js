@@ -1,7 +1,7 @@
 /* YLCN Architecture — proje takip uygulaması (prototip)
    Veriler bu sürümde tarayıcıda (localStorage) tutulur. Sunucu sürümü için README'ye bakın. */
 {
-const KEY = 'ylcn-arch-v1', SKEY = 'ylcn-arch-user';
+const KEY = 'ylcn-arch-v1', SKEY = 'ylcn-arch-user', PKEY = 'ylcn-phone';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -14,6 +14,8 @@ const fds = s => s ? parse(s).toLocaleDateString('tr-TR', { day: 'numeric', mont
 const ft = ts => new Date(ts).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const tl = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(+n || 0);
 const tl2 = n => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 }).format(+n || 0);
+const normPhone = v => String(v || '').replace(/\D/g, '').slice(-10);
+const phoneErr = v => normPhone(v).length < 10 ? 'Cep telefonunu 10 haneli yazın. Örn. 0532 111 22 33' : '';
 const TRADES = ['Seramik', 'Elektrik', 'Sıhhi tesisat', 'Boya ve alçı', 'Marangoz', 'Doğrama', 'Yıkım', 'Demir', 'Mantolama', 'Peyzaj'];
 const UNITS = ['m²', 'm', 'm³', 'adet', 'takım', 'kg', 'gün', 'götürü'];
 const daysTo = s => Math.round((parse(s) - parse(today())) / 864e5);
@@ -36,7 +38,7 @@ function shot(kind, label) {
 /* ---------- örnek veri ---------- */
 function seed() {
   const users = [
-    { id: 'u1', name: 'YLCN Mimarlık', role: 'admin', pin: '1234', phone: '' },
+    { id: 'u1', name: 'YLCN Mimarlık', role: 'admin', pin: '1234', phone: '0555 000 00 01' },
     { id: 'u2', name: 'Ayşe Demir', role: 'client', pin: '2468', phone: '0555 000 11 22' },
     { id: 'u3', name: 'Mehmet Kaya', role: 'client', pin: '1357', phone: '0555 000 33 44' },
     { id: 'u4', name: 'Hasan Yıldız', role: 'worker', trade: 'Elektrik', pin: '1111', phone: '0555 000 55 66' },
@@ -282,42 +284,18 @@ const ROLES = [
   ['client', 'Müşteriyim', 'Projemin ilerleyişini görmek istiyorum', 'home'],
   ['worker', 'Ustayım', 'Görevlerimi görmek ve işi bildirmek istiyorum', 'tool'],
   ['admin', 'Mimarım / ofisteyim', 'Projeleri yönetmek ve onay vermek istiyorum', 'building']];
-function vLoginLive() {
-  const right = `<div style="display:grid;justify-items:center;gap:10px;text-align:center"><span class="ico" style="width:56px;height:56px;border-radius:50%">${ic('user')}</span><h2>Giriş</h2><p class="mute">Mimarınızın size verdiği 8 haneli giriş kodunu girin</p></div>
-<div class="dots" id="dots" aria-live="polite" aria-label="${ui.pin.length} hane girildi">${Array.from({ length: CODE_LEN }, (_, i) => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
-<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="key" data-id="${n}">${n}</button>`).join('')}<span></span><button data-a="key" data-id="0">0</button><button class="ghost" data-a="key" data-id="del" aria-label="Sil">${ic('del')}</button></div>
-<p class="sample" style="text-align:center">Kodunuz yoksa mimarınızdan isteyin. Bir kez girmeniz yeterli, telefon sizi hatırlar.</p>`;
-  return `<div class="login">
-<section class="lhero"><div class="brand">${logo}<span>YLCN <b>Architecture</b></span></div>
-${bldg(0.62)}
-<div><h1>Projeniz, adım adım gözünüzün önünde.</h1>
-<ul class="how"><li><span class="ico">${ic('camera')}</span>Usta işi bitirir, fotoğrafını çeker.</li><li><span class="ico">${ic('checkc')}</span>Mimar kontrol eder ve onaylar.</li><li><span class="ico">${ic('home')}</span>Müşteri ilerlemeyi anında görür.</li></ul></div></section>
-<section class="lform">${right}${!standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
-}
 function vLogin() {
-  if (LIVE) return vLoginLive();
-  let right;
-  if (!ui.lr) {
-    right = `<div><h2>Hoş geldiniz</h2><p class="mute" style="margin-top:6px">Başlamak için kim olduğunuzu seçin.</p></div>
-<div class="roles">${ROLES.map(([r, t, d, i]) => `<button class="role" data-a="lrole" data-id="${r}"><span class="ico">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span>${ic('next')}</button>`).join('')}</div>`;
-  } else if (!ui.pick) {
-    const ps = db.users.filter(u => u.role === ui.lr);
-    right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button><div><h2>Adınızı seçin</h2><p class="mute" style="margin-top:6px">${ROLES.find(r => r[0] === ui.lr)[1]}</p></div>
-<div class="people">${ps.map(u => `<button data-a="pick" data-id="${u.id}">${person(u, u.trade || (u.role === 'client' ? db.projects.filter(p => p.clientId === u.id).map(p => p.name).join(', ') : ''))}</button>`).join('') || '<p class="mute">Bu rolde kayıtlı kişi yok.</p>'}</div>`;
-  } else {
-    const u = user(ui.pick);
-    right = `<button class="ghost back" data-a="lback">${ic('back')}Geri</button>
-<div style="display:grid;justify-items:center;gap:10px;text-align:center">${av(u, 'l')}<h2>${esc(u.name)}</h2><p class="mute">4 haneli giriş kodunuzu girin</p></div>
-<div class="dots" id="dots" aria-live="polite" aria-label="${ui.pin.length} hane girildi">${[0, 1, 2, 3].map(i => `<i class="${i < ui.pin.length ? 'on' : ''}"></i>`).join('')}</div>
-<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="key" data-id="${n}">${n}</button>`).join('')}<span></span><button data-a="key" data-id="0">0</button><button class="ghost" data-a="key" data-id="del" aria-label="Sil">${ic('del')}</button></div>
-<p class="sample" style="text-align:center">${!CLOUD || db.settings.sample ? 'Deneme hesabı · kod: ' + esc(u.pin) : 'Kodunuzu bilmiyorsanız mimarınızdan isteyin.'}</p>`;
-  }
-  return `<div class="login${ui.lr ? ' step' : ''}">
-<section class="lhero"><div class="brand">${logo}<span>YLCN <b>Architecture</b></span></div>
-${bldg(0.62)}
-<div><h1>Projeniz, adım adım gözünüzün önünde.</h1>
-<ul class="how"><li><span class="ico">${ic('camera')}</span>Usta işi bitirir, fotoğrafını çeker.</li><li><span class="ico">${ic('checkc')}</span>Mimar kontrol eder ve onaylar.</li><li><span class="ico">${ic('home')}</span>Müşteri ilerlemeyi anında görür.</li></ul></div></section>
-<section class="lform">${right}${CLOUD && !ui.lr ? `<p class="sync">${ic('cloud')}Claude bulutu · bilgisayar ve telefon aynı veriyi görür</p>` : ''}${!ui.lr && !standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
+  let lp = ''; try { lp = localStorage.getItem(PKEY) || ''; } catch (e) { }
+  const demo = !LIVE && (!CLOUD || db.settings.sample) ? db.users.filter(u => u.phone) : [];
+  const right = `<div><h2>Giriş</h2><p class="mute" style="margin-top:6px">Telefon numaranızı ve size verilen şifreyi yazın.</p></div>
+<form class="form" data-f="login" autocomplete="on">
+<label for="lp">Cep telefonunuz<input id="lp" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="05xx xxx xx xx" value="${esc(lp)}"></label>
+<label for="lc">Şifreniz<input id="lc" name="code" type="password" class="pinin" inputmode="numeric" autocomplete="current-password" required pattern="[0-9]{${CODE_LEN}}" minlength="${CODE_LEN}" maxlength="${CODE_LEN}" placeholder="${'•'.repeat(CODE_LEN)}"></label>
+<button class="pri lg">${ic('next')}Giriş yap</button></form>
+<p class="sample">Şifrenizi bilmiyorsanız mimarınızdan isteyin. Bir kez girmeniz yeterli, telefon sizi hatırlar.</p>
+${CLOUD ? `<p class="sync">${ic('cloud')}Claude bulutu · bilgisayar ve telefon aynı veriyi görür</p>` : ''}
+${demo.length ? `<details class="demo"><summary>Deneme hesapları</summary><table><thead><tr><th>Rol</th><th>Telefon</th><th>Şifre</th></tr></thead><tbody>${demo.map(u => `<tr><td>${esc(roleName(u.role))}${u.trade ? ' · ' + esc(u.trade) : ''}</td><td>${esc(u.phone)}</td><td>${esc(u.pin)}</td></tr>`).join('')}</tbody></table></details>` : ''}`;
+  return `<div class="login">${hero()}<section class="lform">${right}${!standalone() ? `<button class="install" data-a="install">${ic('phone')}<span><b>Telefona uygulama olarak kur</b><small>iPhone ve Android · ana ekranda simgesiyle açılır</small></span>${ic('next')}</button>` : ''}</section></div>`;
 }
 
 /* ---------- gezinme ---------- */
@@ -496,13 +474,13 @@ const roleWord = r => r === 'client' ? 'Müşteriyim' : r === 'worker' ? 'Ustay�
 const roleName = r => ({ client: 'Müşteri', worker: 'Usta', admin: 'Ofis' }[r] || '');
 const cleanUrl = v => { const t = String(v || '').trim().replace(/#.*$/, ''); return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : ''; };
 const shareUrl = () => LIVE ? appUrl() : cleanUrl(db.settings.appUrl);
-const inviteLink = u => LIVE ? `${appUrl()}#k=${u.pin}` : shareUrl();
+const inviteLink = u => LIVE ? `${appUrl()}#k=${u.pin}&t=${normPhone(u.phone)}` : shareUrl();
 const INSTALL_TXT = `Telefonunuza uygulama olarak kurmak için:\n• iPhone: bağlantıyı Safari'de açın → alttaki Paylaş simgesi → "Ana Ekrana Ekle"\n• Android: bağlantıyı Chrome'da açın → sağ üstteki ⋮ → "Uygulamayı yükle"`;
 const inviteText = u => {
   const link = inviteLink(u), hi = `Merhaba ${u.name}, YLCN Architecture uygulamanız hazır.`;
-  if (LIVE) return `${hi}\n\n1) Bu bağlantıya dokunun, kendiliğinden giriş yapar:\n${link}\n\n2) ${INSTALL_TXT}\n\nGiriş şifreniz: ${u.pin}\n(Ana ekrandaki simgeden ilk açışta bu şifreyi bir kez yazmanız gerekebilir.)`;
-  if (link) return `${hi}\n\n1) Uygulamayı açın:\n${link}\n\n2) ${INSTALL_TXT}\n\n3) "${roleWord(u.role)}" seçip adınıza dokunun ve şifrenizi yazın: ${u.pin}`;
-  return `${hi} Uygulamada "${roleWord(u.role)}" seçip adınıza dokunun ve şifrenizi yazın: ${u.pin}`;
+  if (LIVE) return `${hi}\n\n1) Bu bağlantıya dokunun, kendiliğinden giriş yapar:\n${link}\n\n2) ${INSTALL_TXT}\n\nGiriş bilgileriniz: telefon ${u.phone}, şifre ${u.pin}\n(Ana ekrandaki simgeden ilk açışta bunları bir kez yazmanız gerekebilir.)`;
+  if (link) return `${hi}\n\n1) Uygulamayı açın:\n${link}\n\n2) ${INSTALL_TXT}\n\n3) Giriş için telefon numaranızı (${u.phone}) ve şifrenizi yazın: ${u.pin}`;
+  return `${hi} Giriş için telefon numaranızı (${u.phone}) ve şifrenizi yazın: ${u.pin}`;
 };
 const randPin = () => { let c; do c = Array.from({ length: CODE_LEN }, () => Math.floor(Math.random() * 10)).join(''); while (/^(\d)\1+$/.test(c) || db.users.some(x => String(x.pin) === c)); return c; };
 const pinField = (val, isNew) => `<div class="pinbox"><label for="upin"><span>${isNew ? 'Giriş şifresi' : 'Yeni giriş şifresi'} <span class="mute" style="font-weight:400">· ${CODE_LEN} rakam, siz belirleyin</span></span><input id="upin" name="pin" class="pinin" required inputmode="numeric" pattern="[0-9]{${CODE_LEN}}" minlength="${CODE_LEN}" maxlength="${CODE_LEN}" autocomplete="off" value="${esc(val)}" placeholder="${'0'.repeat(CODE_LEN)}"></label><button type="button" class="ghost" data-a="rndpin">${ic('dice')}Rastgele</button></div>`;
@@ -638,7 +616,7 @@ function vModal(u) {
     return sheet(id ? 'Projeyi düzenle' : 'Yeni proje', `<form class="form" data-f="project" data-id="${esc(id)}">
 <label for="pn">Proje adı<input id="pn" name="name" required value="${esc(p.name)}" placeholder="Örn. Bebek Daire Yenileme"></label>
 <div class="two"><label for="pc">Müşteri<select id="pc" name="clientId" data-newc>${clients.map(c => opt(c.id, c.name, p.clientId)).join('')}${id ? '' : opt('__new', '＋ Yeni müşteri ekle', p.clientId)}</select></label><label for="pa">Adres<input id="pa" name="address" value="${esc(p.address)}"></label></div>
-${id ? '' : `<div class="newc"${p.clientId === '__new' ? '' : ' hidden'}><div class="two"><label for="ncn">Yeni müşterinin adı<input id="ncn" name="ncName" maxlength="80" autocomplete="off" placeholder="Örn. Ayşe Demir"${p.clientId === '__new' ? ' required' : ''}></label><label for="ncp">Cep telefonu<input id="ncp" name="ncPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="05xx xxx xx xx"></label></div><p class="small mute">Müşteri de kaydedilir. Proje açılınca giriş kodunu WhatsApp ile gönderebilirsiniz.</p></div>`}
+${id ? '' : `<div class="newc"${p.clientId === '__new' ? '' : ' hidden'}><div class="two"><label for="ncn">Yeni müşterinin adı<input id="ncn" name="ncName" maxlength="80" autocomplete="off" placeholder="Örn. Ayşe Demir"${p.clientId === '__new' ? ' required' : ''}></label><label for="ncp">Cep telefonu<input id="ncp" name="ncPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="05xx xxx xx xx"${p.clientId === '__new' ? ' required' : ''}></label></div><p class="small mute">Müşteri de kaydedilir. Proje açılınca giriş kodunu WhatsApp ile gönderebilirsiniz.</p></div>`}
 <div class="two"><label for="ps">Başlangıç<input id="ps" type="date" name="start" value="${esc(p.start)}" required></label><label for="pe">Teslim tarihi<input id="pe" type="date" name="end" value="${esc(p.end)}" required></label></div>
 <label for="pb">Bütçe (TL)<input id="pb" name="budget" type="number" min="0" step="1000" inputmode="numeric" value="${esc(p.budget)}"></label>
 ${id ? '' : '<label class="check"><input type="checkbox" name="tpl" checked> Hazır aşamaları ekle (yıkım, tesisat, elektrik, sıva, seramik, boya, doğrama, teslim)</label>'}
@@ -694,7 +672,7 @@ ${t ? `<p class="mute">${esc(t.title)} · ${esc(proj(t.projectId)?.name)}</p>` :
   if (k === 'install') {
     const ios = `<section class="card form" style="box-shadow:none"><h3>iPhone / iPad</h3><ol class="howto"><li><span class="ico">${ic('share')}</span><span><b>Safari</b> ile açın ve alttaki <b>Paylaş</b> simgesine dokunun.</span></li><li><span class="ico">${ic('plus')}</span><span>Listeyi kaydırıp <b>Ana Ekrana Ekle</b>'ye dokunun.</span></li><li><span class="ico">${ic('check')}</span><span>Sağ üstte <b>Ekle</b>'ye dokunun. YLCN simgesi ana ekranda.</span></li></ol></section>`;
     const and = `<section class="card form" style="box-shadow:none"><h3>Android</h3><ol class="howto"><li><span class="ico">${ic('more')}</span><span><b>Chrome</b> ile açın ve sağ üstteki <b>⋮</b> menüsüne dokunun.</span></li><li><span class="ico">${ic('phone')}</span><span><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>'yi seçin.</span></li><li><span class="ico">${ic('check')}</span><span><b>Yükle</b>'ye dokunun. YLCN uygulama listenizde.</span></li></ol></section>`;
-    const me0 = me(), remind = me0 && ui.justLinked ? `<p class="note soft">${ic('lock')}<span>Ana ekrandaki simgeden ilk açışta şifrenizi bir kez daha yazmanız gerekebilir: <b>${esc(ui.justLinked)}</b></span></p>` : '';
+    const me0 = me(), remind = me0 && ui.justLinked ? `<p class="note soft">${ic('lock')}<span>Ana ekrandaki simgeden ilk açışta telefon numaranızı ve şifrenizi bir kez daha yazmanız gerekebilir. Şifreniz: <b>${esc(ui.justLinked)}</b></span></p>` : '';
     return sheet('Telefona kur', `<p class="mute">Kurulunca YLCN simgesiyle ana ekrandan açılır, tam ekran çalışır, internet zayıfken bile açılır.</p>${remind}${isIOS ? ios + and : and + ios}<button class="ghost" data-a="close">Şimdi değil</button>`);
   }
   if (k === 'tender') {
@@ -742,17 +720,17 @@ ${can ? `<button class="pri lg">${ic('send')}${has ? 'Teklifi güncelle' : 'Tekl
     return sheet(title, `<form class="form" data-f="person" data-id="${e ? e.id : ''}">
 ${e ? person(e, roleName(e.role)) : `<div class="rolepick" role="radiogroup" aria-label="Kim">${[['client', 'Müşteri', 'home'], ['worker', 'Usta', 'tool'], ['admin', 'Ofis', 'building']].map(([r, l, i]) => `<label><input type="radio" name="role" value="${r}" ${r === role ? 'checked' : ''}><span>${ic(i)}${l}</span></label>`).join('')}</div>`}
 <label for="un">Ad soyad<input id="un" name="name" required maxlength="80" autocomplete="off" value="${esc(v.name)}" placeholder="${role === 'client' ? 'Örn. Ayşe Demir' : 'Örn. Ali Çelik'}"></label>
-<label for="up"><span>Cep telefonu <span class="mute" style="font-weight:400">· WhatsApp daveti için</span></span><input id="up" name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" value="${esc(v.phone || '')}" placeholder="05xx xxx xx xx"></label>
+<label for="up"><span>Cep telefonu <span class="mute" style="font-weight:400">· giriş ve WhatsApp daveti için</span></span><input id="up" name="phone" type="tel" inputmode="tel" autocomplete="off" required maxlength="20" value="${esc(v.phone || '')}" placeholder="05xx xxx xx xx"></label>
 <div class="tradebox"${role === 'worker' ? '' : ' hidden'}><span class="lbl">Uzmanlığı</span><div class="pills">${TRADES.map(t => `<label><input type="radio" name="tradeSel" value="${esc(t)}" ${v.trade === t ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div><label for="utr">Listede yoksa yazın<input id="utr" name="trade" maxlength="60" value="${esc(TRADES.includes(v.trade) ? '' : (v.trade || ''))}" placeholder="Örn. Mermer"></label></div>
-${e ? `<p class="small mute">Şifre: <b>${esc(e.pin)}</b> · <button type="button" class="linkbtn" data-a="m" data-id="newcode:${e.id}">Şifreyi değiştir</button></p>` : `${pinField(randPin(), true)}<p class="small mute">Bu şifreyle giriş yapacak. Kaydedince WhatsApp ile tek dokunuşla gönderirsiniz.</p>`}
+${e ? `<p class="small mute">Şifre: <b>${esc(e.pin)}</b> · <button type="button" class="linkbtn" data-a="m" data-id="newcode:${e.id}">Şifreyi değiştir</button></p>` : `${pinField(randPin(), true)}<p class="small mute">Telefon numarası ve bu şifreyle giriş yapacak; diğer kişilerin adlarını görmez. Kaydedince WhatsApp ile tek dokunuşla gönderirsiniz.</p>`}
 <button class="pri lg">${e ? ic('check') + 'Kaydet' : ic('userplus') + 'Kaydet ve davet et'}</button></form>`);
   }
   if (k === 'invite') {
     const p = db.users.find(x => x.id === id); if (!p) return '';
     const fresh = ui.fresh === id, enc = encodeURIComponent(inviteText(p)), wn = waNum(p.phone), tel = String(p.phone || '').replace(/[^\d+]/g, '');
     const steps = LIVE ? [['send', 'WhatsApp mesajındaki bağlantıya dokunur.'], ['checkc', 'Uygulama açılır ve kendiliğinden giriş yapar.'], ['phone', 'İsterse ana ekrana uygulama olarak kurar.']]
-      : inviteLink(p) ? [['send', 'Mesajdaki bağlantıya dokunup uygulamayı açar.'], ['phone', 'Telefonuna uygulama olarak kurar (Ana Ekrana Ekle).'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu şifreyi yazar.']]
-      : [['phone', 'Uygulamayı açar.'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu şifreyi yazar.']];
+      : inviteLink(p) ? [['send', 'Mesajdaki bağlantıya dokunup uygulamayı açar.'], ['phone', 'Telefonuna uygulama olarak kurar (Ana Ekrana Ekle).'], ['lock', 'Telefon numarasını ve bu şifreyi yazıp girer.']]
+      : [['phone', 'Uygulamayı açar.'], ['lock', 'Telefon numarasını ve bu şifreyi yazıp girer.']];
     return sheet(fresh ? 'Kişi eklendi' : 'Davet gönder', `<div class="invite">
 ${fresh ? `<p class="okline">${ic('checkc')}<span><b>${esc(p.name)}</b> eklendi. Şimdi uygulamayı ve şifresini gönderin.</span></p>` : person(p, roleName(p.role) + (p.phone ? ' · ' + p.phone : ''))}
 <div><div class="code" aria-label="Giriş kodu ${esc(p.pin)}">${[...String(p.pin)].map(c => `<b>${esc(c)}</b>`).join('')}</div><p class="small mute center">Giriş şifresi</p></div>
@@ -827,7 +805,8 @@ function vSetup() {
 <button class="role" data-a="setup" data-id="sample"><span class="ico">${ic('play')}</span><span><b>Örnek verilerle dene</b><small>Hazır projeler, ustalar, müşteriler ve tekliflerle hemen deneyin</small></span>${ic('next')}</button>
 <form class="form card" data-f="setup" style="padding:18px"><h3 style="margin:0">Kendi verilerimle başla</h3>
 <label for="sn">Adınız ya da ofisinizin adı<input id="sn" name="name" required maxlength="80" placeholder="Örn. YLCN Mimarlık"></label>
-<label for="sp">Kendinize 4 haneli giriş kodu belirleyin<input id="sp" name="pin" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="Örn. 1907"></label>
+<label for="sph">Cep telefonunuz (girişte kullanılır)<input id="sph" name="phone" type="tel" inputmode="tel" required maxlength="20" placeholder="05xx xxx xx xx"></label>
+<label for="sp">Kendinize 4 haneli şifre belirleyin<input id="sp" name="pin" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="Örn. 1907"></label>
 <button class="pri lg">${ic('check')}Başla</button></form>
 ${ui.slow ? `<p class="note soft small">Bulut yavaş yanıt veriyor. Daha önce veri girdiyseniz sayfayı birazdan yeniden açın.</p>` : ''}
 <p class="sync">${ic('cloud')}Claude bulutu</p></section></div>`;
@@ -849,7 +828,12 @@ function approveLocal(t, by) {
   notify(p.clientId, `${p.name}: "${t.title}" tamamlandı. Proje %${pct(projProg(p.id))} oldu.`);
 }
 const demoApi = {
-  async login(code) { const u = db.users.find(x => x.id === ui.pick); return u && u.pin === code ? u.id : null; },
+  async login(code, phone) {
+    const n = normPhone(phone); if (n.length < 10) return null;
+    let u = db.users.find(x => String(x.pin) === code && normPhone(x.phone) === n);
+    if (!u) { u = db.users.find(x => String(x.pin) === code && x.role === 'admin' && !normPhone(x.phone)); if (u) u.phone = String(phone).trim(); }
+    return u ? u.id : null;
+  },
   async logout() { },
   async load() { },
   async approve(id) { approveLocal(T(id), session); },
@@ -947,10 +931,10 @@ async function uploadPhoto(taskId, dataUrl) {
   return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
 }
 const liveApi = {
-  async login(code) {
+  async login(code, phone) {
     const s = (await sb.auth.getSession()).data.session;
     if (!s) ok(await sb.auth.signInAnonymously());
-    return ok(await sb.rpc('claim', { p_code: code }));
+    return ok(await sb.rpc('claim_phone', { p_phone: String(phone || ''), p_code: code }));
   },
   async logout() { try { await sb.rpc('leave'); } catch (e) { } try { sb.removeAllChannels(); } catch (e) { } await sb.auth.signOut(); },
   load: loadAll,
@@ -1033,16 +1017,17 @@ async function run(fn, msg) {
 async function tryLogin() {
   if (busy) return; busy = true;
   try {
-    const pid = await api.login(ui.pin);
+    const pid = await api.login(ui.pin, ui.lphone);
     if (pid) {
-      session = pid; if (!LIVE) try { localStorage.setItem(skey(), pid); } catch (e) { }
+      session = pid; if (!LIVE) { save(); try { localStorage.setItem(skey(), pid); } catch (e) { } }
+      try { localStorage.setItem(PKEY, ui.lphone); } catch (e) { }
       if (LIVE) { await api.load(); live(); }
       ui.view = ''; ui.pid = null; ui.tab = 'genel'; ui.filter = 'aktif'; ui.pin = ''; busy = false; go();
       if (ui.afterLogin) { ui.modal = ui.afterLogin; ui.afterLogin = null; render(); }
       return;
     }
-    ui.pin = ''; render(); const d = $('#dots'); if (d) d.classList.add('err'); toast('Kod hatalı, tekrar deneyin.', 1);
-  } catch (e) { ui.pin = ''; render(); toast(errText(e), 1); }
+    ui.pin = ''; render(); const f = $('#lp'); if (f) f.value = ui.lphone || ''; $('#lc')?.focus(); toast('Telefon numarası ya da şifre hatalı.', 1);
+  } catch (e) { ui.pin = ''; render(); const f = $('#lp'); if (f) f.value = ui.lphone || ''; toast(errText(e), 1); }
   busy = false;
 }
 const A = {
@@ -1086,7 +1071,7 @@ const A = {
   icopy: async id => { try { await navigator.clipboard.writeText(inviteText(user(id))); toast('Davet mesajı kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
   ishare: async id => { try { await navigator.share({ title: 'YLCN Architecture', text: inviteText(user(id)) }); } catch (e) { } },
   newproj: id => { ui.preClient = id; ui.view = 'projeler'; ui.modal = 'project'; render(); },
-  setup: () => run(async () => { const s0 = seed(); s0.settings.sample = true; Object.keys(s0).forEach(k => { db[k] = s0[k]; }); ui.lr = null; ui.pick = null; }, 'Örnek veriler yüklendi. Kodlar giriş ekranında yazıyor.'),
+  setup: () => run(async () => { const s0 = seed(); s0.settings.sample = true; Object.keys(s0).forEach(k => { db[k] = s0[k]; }); ui.lr = null; ui.pick = null; }, 'Örnek veriler yüklendi. Deneme hesapları giriş ekranının altında.'),
   wipe: () => { ui.modal = null; session = null; try { localStorage.removeItem(skey()); } catch (e) { } run(async () => { const b0 = blank(); Object.keys(b0).forEach(k => { db[k] = b0[k]; }); ui.view = ''; ui.lr = null; ui.pick = null; }, 'Tüm veriler silindi.'); },
   deltask: id => { ui.modal = null; run(() => api.delTask(id), 'Görev silindi.'); },
   delphase: id => { ui.modal = null; run(() => api.delPhase(id), 'Aşama silindi.'); },
@@ -1109,6 +1094,7 @@ const F = {
     const v = { name: d.name.trim(), clientId: d.clientId, address: d.address, start: d.start, end: d.end, budget: +d.budget || 0 };
     const nc = !id && d.clientId === '__new' ? { name: (d.ncName || '').trim(), phone: (d.ncPhone || '').trim(), trade: '', role: 'client' } : null;
     if (nc && !nc.name) return toast('Yeni müşterinin adını yazın.', 1);
+    if (nc && phoneErr(nc.phone)) return toast(phoneErr(nc.phone), 1);
     ui.modal = null; ui.preClient = null; let newc = null;
     run(async () => {
       if (nc) { const code = String(await api.person(nc)); if (LIVE) await api.load(); newc = db.users.find(x => String(x.pin) === code); if (!newc) throw new Error('Müşteri eklenemedi.'); v.clientId = newc.id; }
@@ -1126,12 +1112,19 @@ const F = {
     if (raw && !u) return toast('Adres https:// ile başlamalı. Örn. https://ylcn.netlify.app', 1);
     run(async () => { db.settings.appUrl = u; await api.setApproval(db.settings.approval); }, u ? 'Uygulama adresi kaydedildi. Davetlerde bu bağlantı gidecek.' : 'Uygulama adresi kaldırıldı.');
   },
+  login: d => {
+    const ph = String(d.phone || '').trim(), code = String(d.code || '').replace(/\D/g, '');
+    if (phoneErr(ph)) { toast(phoneErr(ph), 1); return $('#lp')?.focus(); }
+    if (code.length !== CODE_LEN) { toast(`Şifre ${CODE_LEN} rakam olmalı.`, 1); return $('#lc')?.focus(); }
+    ui.lphone = ph; ui.pin = code; tryLogin();
+  },
   setup: d => {
     const name = d.name.trim(), pin = String(d.pin || '').trim();
     if (!name) return toast('Adınızı yazın.', 1);
-    if (!/^\d{4}$/.test(pin)) return toast('Giriş kodu 4 rakam olmalı.', 1);
+    if (phoneErr(d.phone)) return toast(phoneErr(d.phone), 1);
+    if (!/^\d{4}$/.test(pin)) return toast('Şifre 4 rakam olmalı.', 1);
     const id = uid();
-    run(async () => { db.users.push({ id, name, role: 'admin', pin, phone: '' }); db.settings.sample = false; session = id; try { localStorage.setItem(skey(), id); } catch (e) { } ui.view = 'panel'; }, 'Hoş geldiniz. Şimdi müşteri ve usta ekleyebilirsiniz.');
+    run(async () => { db.users.push({ id, name, role: 'admin', pin, phone: String(d.phone).trim() }); db.settings.sample = false; session = id; try { localStorage.setItem(skey(), id); } catch (e) { } ui.view = 'panel'; }, 'Hoş geldiniz. Şimdi müşteri ve usta ekleyebilirsiniz.');
   },
   phase: (d, f) => { ui.modal = null; run(() => api.savePhase(f.dataset.id, { name: d.name.trim(), weight: +d.weight || 1, start: d.start, end: d.end }), 'Aşama kaydedildi.'); },
   task: (d, f) => {
@@ -1171,6 +1164,7 @@ const F = {
   person: (d, f) => {
     const id = f.dataset.id, role = id ? user(id).role : d.role;
     const name = (d.name || '').trim(); if (!name) return toast('Ad soyad yazın.', 1);
+    if (phoneErr(d.phone)) { toast(phoneErr(d.phone), 1); return $('#up')?.focus(); }
     const v = { name, phone: (d.phone || '').trim(), trade: role === 'worker' ? ((d.trade || '').trim() || d.tradeSel || '') : '' };
     if (id) { ui.modal = 'pinfo:' + id; return run(() => api.editPerson(id, v), 'Kaydedildi.'); }
     const pin = String(d.pin || '').replace(/\D/g, ''), pe = pinErr(pin); if (pe) { toast(pe, 1); return $('#upin')?.focus(); }
@@ -1221,7 +1215,7 @@ document.addEventListener('change', async e => {
   const a = e.target.dataset?.a;
   if (e.target.name === 'role' && e.target.form?.dataset.f === 'person') { const box = e.target.form.querySelector('.tradebox'); if (box) box.hidden = e.target.value !== 'worker'; const n = e.target.form.querySelector('#un'); if (n) n.placeholder = e.target.value === 'client' ? 'Örn. Ayşe Demir' : 'Örn. Ali Çelik'; const h = e.target.closest('.sheet')?.querySelector('header h2'); if (h) h.textContent = e.target.value === 'client' ? 'Müşteri ekle' : e.target.value === 'worker' ? 'Usta ekle' : 'Ofis çalışanı ekle'; return; }
   if (e.target.name === 'tradeSel') { const t = e.target.form.querySelector('#utr'); if (t) t.value = ''; return; }
-  if (e.target.matches('select[data-newc]')) { const box = e.target.form.querySelector('.newc'); if (box) { box.hidden = e.target.value !== '__new'; box.querySelector('#ncn').required = !box.hidden; if (!box.hidden) box.querySelector('#ncn').focus(); } return; }
+  if (e.target.matches('select[data-newc]')) { const box = e.target.form.querySelector('.newc'); if (box) { box.hidden = e.target.value !== '__new'; box.querySelector('#ncn').required = !box.hidden; box.querySelector('#ncp').required = !box.hidden; if (!box.hidden) box.querySelector('#ncn').focus(); } return; }
   if (a === 'psel') { ui.pid = e.target.value; ui.tab = 'genel'; return go(); }
   if (a !== 'files') return;
   for (const f of e.target.files) { try { ui.draft.push(await shrink(f)); } catch (err) { toast('Bu fotoğraf okunamadı.', 1); } }
@@ -1237,9 +1231,6 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (busy) return; const d = Object.fromEntries(new FormData(f)); F[f.dataset.f]?.(d, f); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && ui.modal) return A.close();
-  if (!me() && (LIVE || ui.pick) && !e.target.closest('input,textarea')) {
-    if (/^[0-9]$/.test(e.key)) A.key(e.key); else if (e.key === 'Backspace') A.key('del');
-  }
 });
 
 /* ---------- Claude bulutu: aynı Claude hesabıyla açılan cihazlar aynı veriyi görür ---------- */
@@ -1279,7 +1270,7 @@ function cloudRender() {
   if (session && !db.users.some(u => u.id === session) && db.users.length) { session = null; try { localStorage.removeItem(skey()); } catch (e) { } ui.modal = null; }
   if (ui.modal && !/^(notes|photo|invite|pinfo)/.test(ui.modal)) { dirty = true; return; }
   const a = document.activeElement, keep = a && a.id === 'msgtext' ? a.value : null;
-  if (a && a.closest && a.closest('form[data-f=setup]')) return;
+  if (a && a.closest && a.closest('form[data-f=setup],form[data-f=login]')) { clearTimeout(ctimer); ctimer = setTimeout(cloudRender, 1500); return; }
   render();
   if (keep !== null) { const m = $('#msgtext'); if (m) { m.value = keep; m.focus(); } }
 }
@@ -1327,8 +1318,9 @@ async function cloudInit() {
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Kütüphane yüklenemedi: ' + src)); document.head.appendChild(s); }); }
 async function boot() {
   if (!LIVE) {
-    for (let i = 0; i < 15 && !(window.claude && typeof window.claude.use === 'function'); i++) await new Promise(r => setTimeout(r, 100));
-    if (window.claude && typeof window.claude.use === 'function') { ui.boot = 'wait'; render(); if (await cloudInit()) return; ui.boot = ''; }
+    const hasClaude = () => window.claude && typeof window.claude.use === 'function';
+    if (!hasClaude()) { render(); for (let i = 0; i < 15 && !hasClaude(); i++) await new Promise(r => setTimeout(r, 100)); if (!hasClaude()) return; }
+    ui.boot = 'wait'; render(); if (await cloudInit()) return; ui.boot = '';
     return render();
   }
   try {
@@ -1337,8 +1329,8 @@ async function boot() {
     const s = (await sb.auth.getSession()).data.session;
     if (s) { const pid = ok(await sb.rpc('whoami')); if (pid) { session = pid; await api.load(); live(); } }
   } catch (e) { console.error(e); session = null; setTimeout(() => toast(errText(e), 1), 50); }
-  const hk = (location.hash.match(/k=(\d{8})/) || [])[1];
-  if (hk) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (!session && sb) { ui.pin = hk; if (!standalone()) { ui.afterLogin = 'install'; ui.justLinked = hk; } render(); return tryLogin(); } }
+  const hk = (location.hash.match(/k=(\d{8})/) || [])[1], ht = (location.hash.match(/t=(\d{10})/) || [])[1];
+  if (hk) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (!session && sb && ht) { ui.pin = hk; ui.lphone = '0' + ht; if (!standalone()) { ui.afterLogin = 'install'; ui.justLinked = hk; } render(); return tryLogin(); } }
   render();
 }
 boot();

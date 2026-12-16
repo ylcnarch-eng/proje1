@@ -84,6 +84,11 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - Sorun ve malzeme taleplerini takip etme
 - **Teklifler (şantiye öncesi):** iş kalemleri, gidecek malzeme, metraj (m², m, adet…) ve malzemeyi kimin alacağı yazılır, ustalar davet edilir. Gelen fiyatlar kalem kalem yan yana karşılaştırılır, en düşükler yeşil gösterilir. Seçilen teklif kabul edilir, istenirse tek dokunuşla projeye görev olarak eklenir.
 
+### Giriş: telefon numarası + şifre
+- Giriş ekranında kimsenin adı listelenmez. Herkes **cep telefonu numarasını** ve mimarın verdiği **şifreyi** yazarak girer.
+- Sunucu modunda müşteriler birbirini hiç göremez: müşteri yalnızca kendini, ofisi ve projesinde çalışan ustaları; usta yalnızca kendini, ofisi ve iş yaptığı projelerin müşterilerini görür (veritabanı kuralı).
+- Kurulumdaki ilk mimar hesabının telefonu boştur; ilk girişte yazılan numara hesaba bağlanır.
+
 ### Kişi ekleme ve davet
 - Panelde ve Kişiler sayfasında büyük **Müşteri ekle** / **Usta ekle** düğmeleri; usta için uzmanlık tek dokunuşla seçilir.
 - WhatsApp davetinde **uygulamanın bağlantısı ve iPhone/Android'e kurma adımları** gider. Sunucu modunda adres kendiliğinden bulunur; deneme modunda Ayarlar → **Uygulama adresi**'ne Netlify adresi yazılır. Bağlantıyla giren kişiye kurulum penceresi kendiliğinden açılır.
@@ -102,7 +107,7 @@ Sunucu modunda bu kurallar veritabanında uygulanır (RLS); toplam tutar da sunu
 ### Genel
 - Türkçe arayüz, telefon öncelikli tasarım, açık ve koyu tema
 - Telefonda alt menü, her yerde simgeler, büyük dokunma alanları
-- Rol seçerek giriş (Müşteriyim / Ustayım / Mimarım) ve telefon tuş takımı gibi PIN girişi
+- Telefon numarası ve şifreyle giriş; kimsenin adı giriş ekranında görünmez
 - Her görevde durum çizgisi: Başlanmadı → Yapılıyor → Onayda → Onaylandı
 - Aşamalar dikey çizelge olarak gösterilir: bitenler yeşil tikli, şu anki aşama vurgulu
 - Renkler her yerde aynı anlamı taşır: gri bekliyor, mavi yapılıyor, turuncu onayda, yeşil tamam, kırmızı gecikti

@@ -22,7 +22,7 @@ Hazırlamanız gerekenler:
 
 ## 2. Kodla girişi açın (1 dakika)
 
-Uygulama e-posta ya da SMS istemez. Herkes size verilen 8 haneli kodla girer. Bunun için:
+Uygulama e-posta ya da SMS istemez. Herkes kendi cep telefonu numarası ve sizin verdiğiniz 8 haneli şifreyle girer. Bunun için:
 
 1. Soldaki menüden **Authentication** → **Sign In / Providers** sayfasını açın. Bazı sürümlerde adı **Providers** ya da **Settings** olabilir.
 2. **Allow anonymous sign-ins** seçeneğini **açın** ve **Save** deyin.
@@ -34,7 +34,7 @@ Uygulama e-posta ya da SMS istemez. Herkes size verilen 8 haneli kodla girer. Bu
 1. Soldaki menüden **SQL Editor** → **New query**.
 2. `kurulum.sql` dosyasını Not Defteri ile açın, **tamamını** kopyalayın (Ctrl+A, Ctrl+C) ve SQL Editor'e yapıştırın.
 3. Sağ alttaki **Run** düğmesine basın.
-4. Altta çıkan tabloda **"Giriş kodunuz"** sütunundaki 8 haneli sayı sizin, yani mimarın giriş kodunuzdur. **Not edin.**
+4. Altta çıkan tabloda **"Giriş şifreniz"** sütunundaki 8 haneli sayı sizin, yani mimarın şifrenizdir. **Not edin.**
 
 > "Destructive operation" uyarısı çıkarsa **Run this query** deyin. Dosyayı yalnızca bir kez, yeni bir projede çalıştırın.
 
@@ -74,7 +74,7 @@ Uygulama e-posta ya da SMS istemez. Herkes size verilen 8 haneli kodla girer. Bu
 
 ## 7. Kullanmaya başlayın
 
-1. Adresi telefonunuzda açın ve 3. adımdaki **8 haneli kodunuzu** girin.
+1. Adresi telefonunuzda açın kendi cep telefonu numaranızı ve 3. adımdaki **8 haneli şifrenizi** girin. İlk girişte yazdığınız numara hesabınıza kaydedilir.
 2. **Telefona uygulama olarak kur** düğmesiyle ana ekranınıza ekleyin.
 3. **Kişiler → Kişi ekle** ile müşterilerinizi ve ustalarınızı ekleyin. Her birine otomatik bir kod verilir.
 4. **Davet et** düğmesi WhatsApp'ta hazır bir mesaj açar. Mesajda uygulamanın adresi ve kişinin kodu bulunur.

@@ -218,7 +218,18 @@ alter table public.settings enable row level security;
 -- Kişiler: herkes ad/rol görür; kod ve telefon yalnızca people() ile, yalnızca mimara
 revoke select on public.profiles from authenticated;
 grant select (id, name, role, trade) on public.profiles to authenticated;
-create policy profiles_read on public.profiles for select to authenticated using (public.me() is not null);
+-- Kim kimi görür: mimar herkesi; müşteri kendini, ofisi ve projesinde çalışan ustaları;
+-- usta kendini, ofisi ve görev yaptığı projelerin müşterilerini. Müşteriler birbirini görmez.
+create or replace function public.visible_profile(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.me() is not null and (
+    public.is_admin() or pid = public.me()
+    or exists (select 1 from profiles x where x.id = pid and x.role = 'admin')
+    or exists (select 1 from tasks t join projects p on p.id = t.project_id
+               where (p.client_id = public.me() and t.worker_id = pid)
+                  or (t.worker_id = public.me() and p.client_id = pid)))
+$$;
+create policy profiles_read on public.profiles for select to authenticated using (public.visible_profile(id));
 create policy profiles_admin on public.profiles for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 -- devices ve login_attempts: doğrudan erişim yok (yalnızca fonksiyonlar)
@@ -442,6 +453,32 @@ begin
   return pid;
 end $$;
 
+-- Giriş: telefon numarası + şifre. Telefonu boş olan ilk mimar hesabı ilk girişte bu numarayla eşleşir.
+create or replace function public.phone_key(p text) returns text
+language sql immutable set search_path = public as $$ select right(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), 10) $$;
+
+create or replace function public.claim_phone(p_phone text, p_code text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare pid uuid; ph text; rl text; n int; total int;
+begin
+  if auth.uid() is null then raise exception 'Oturum açılamadı.'; end if;
+  select count(*) into n from login_attempts where user_id = auth.uid() and at > now() - interval '15 minutes';
+  select count(*) into total from login_attempts where at > now() - interval '10 minutes';
+  if n >= 5 or total >= 200 then raise exception 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.'; end if;
+  select id, phone, role into pid, ph, rl from profiles where code = p_code;
+  if pid is null or length(public.phone_key(p_phone)) < 10
+     or (public.phone_key(ph) = '' and rl <> 'admin')
+     or (public.phone_key(ph) <> '' and public.phone_key(ph) <> public.phone_key(p_phone)) then
+    insert into login_attempts (user_id) values (auth.uid());
+    return null;
+  end if;
+  if public.phone_key(ph) = '' then update profiles set phone = trim(p_phone) where id = pid; end if;
+  insert into devices (user_id, profile_id) values (auth.uid(), pid)
+    on conflict (user_id) do update set profile_id = excluded.profile_id, created_at = now();
+  delete from login_attempts where at < now() - interval '1 day';
+  return pid;
+end $$;
+
 create or replace function public.whoami() returns uuid
 language sql stable security definer set search_path = public as $$ select public.me() $$;
 
@@ -456,7 +493,7 @@ language sql stable security definer set search_path = public as $$
   select p.id, p.name, p.role, p.trade,
          case when public.is_admin() or p.id = public.me() then p.phone end,
          case when public.is_admin() then p.code end
-  from profiles p where public.me() is not null order by p.created_at
+  from profiles p where public.visible_profile(p.id) order by p.created_at
 $$;
 
 create or replace function public.add_person(p_name text, p_role text, p_trade text default '', p_phone text default '') returns text
@@ -464,6 +501,7 @@ language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
   if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
+  if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   insert into profiles (name, role, trade, phone) values (trim(p_name), p_role, coalesce(p_trade, ''), coalesce(p_phone, '')) returning code into c;
   return c;
 end $$;
@@ -495,6 +533,7 @@ language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
   if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
+  if length(public.phone_key(p_phone)) < 10 then raise exception 'Cep telefonu gerekli: kişi telefon numarası ve şifresiyle giriş yapar.'; end if;
   if coalesce(p_code, '') = '' then return public.add_person(p_name, p_role, p_trade, p_phone); end if;
   perform public.check_code(p_code);
   insert into profiles (name, role, trade, phone, code) values (trim(p_name), p_role, coalesce(p_trade, ''), coalesce(p_phone, ''), p_code) returning code into c;
@@ -515,7 +554,8 @@ begin
 end $$;
 
 revoke execute on function public.check_code(text, uuid) from public, anon, authenticated;
-grant execute on function public.claim(text), public.whoami(), public.leave(), public.people(),
+revoke execute on function public.claim(text) from public, anon, authenticated;
+grant execute on function public.claim_phone(text, text), public.whoami(), public.leave(), public.people(),
   public.add_person(text, text, text, text), public.add_person(text, text, text, text, text),
   public.new_login_code(uuid), public.set_login_code(uuid, text) to authenticated;
 
@@ -746,4 +786,4 @@ end $$;
 -- İlk yönetici hesabı. Aşağıda çıkan 8 haneli kod sizin giriş kodunuzdur.
 -- ---------------------------------------------------------------------
 insert into public.profiles (name, role) values ('YLCN Mimarlık', 'admin');
-select name as "Hesap", code as "Giriş kodunuz" from public.profiles where role = 'admin';
+select name as "Hesap", code as "Giriş şifreniz" from public.profiles where role = 'admin';
