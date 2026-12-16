@@ -201,6 +201,7 @@ const IC = {
   tag: '<path d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.3 4.6 4.6 0 0 0 7 18.5z"/>',
   userplus: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M19 7.5v6M16 10.5h6"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -477,7 +478,7 @@ function vPeople() {
   return `<div class="wrap sec"><h1>Kişiler</h1><p class="mute" style="margin-top:6px">Müşteri ya da usta ekleyin, giriş kodunu WhatsApp ile tek dokunuşla gönderin.</p></div>
 <div class="wrap"><div class="addbig"><button data-a="m" data-id="person:client"><span class="ico">${ic('home')}</span><span><b>Müşteri ekle</b><small>Projesini telefonundan takip etsin</small></span>${ic('plus')}</button><button data-a="m" data-id="person:worker"><span class="ico amber">${ic('tool')}</span><span><b>Usta ekle</b><small>Görevlerini ve teklif taleplerini görsün</small></span>${ic('plus')}</button></div>
 <div class="seg" role="tablist">${['worker', 'client', 'admin'].map(r => `<button role="tab" aria-selected="${r === tab}" class="${r === tab ? 'on' : ''}" data-a="ptab" data-id="${r}">${RT[r][0]}<span class="n">${db.users.filter(u => u.role === r).length}</span></button>`).join('')}</div>
-<section class="card plist">${list.map(u => `<div class="prow"><button class="ghost pmain" data-a="m" data-id="pinfo:${u.id}" aria-label="${esc(u.name)} ayrıntıları">${person(u, sub(u))}</button><button class="sm" data-a="m" data-id="invite:${u.id}">${ic('send')}Davet</button></div>`).join('') || empty(RT[tab][1], `Henüz ${RT[tab][2]} yok.`, `<button class="pri" data-a="m" data-id="person:${tab}">${ic('plus')}${tab === 'admin' ? 'Ofis çalışanı' : RT[tab][0].slice(0, -3)} ekle</button>`)}</section>
+<section class="card plist">${list.map(u => `<div class="prow"><button class="ghost pmain" data-a="m" data-id="pinfo:${u.id}" aria-label="${esc(u.name)} ayrıntıları">${person(u, sub(u))}</button><button class="sm" data-a="m" data-id="invite:${u.id}">${ic('send')}Davet</button>${u.id !== session ? `<button class="sm ghost iconbtn danger" data-a="m" data-id="deluser:${u.id}" aria-label="${esc(u.name)} kişisini çıkar">${ic('trash')}</button>` : ''}</div>`).join('') || empty(RT[tab][1], `Henüz ${RT[tab][2]} yok.`, `<button class="pri" data-a="m" data-id="person:${tab}">${ic('plus')}${tab === 'admin' ? 'Ofis çalışanı' : RT[tab][0].slice(0, -3)} ekle</button>`)}</section>
 ${tab === 'admin' && list.length ? `<p style="margin-top:12px"><button class="sm ghost" data-a="m" data-id="person:admin">${ic('plus')}Ofis çalışanı ekle</button></p>` : ''}</div>`;
 }
 function vSettings() {
@@ -495,6 +496,9 @@ const roleName = r => ({ client: 'Müşteri', worker: 'Usta', admin: 'Ofis' }[r]
 const inviteText = u => LIVE
   ? `Merhaba ${u.name}, YLCN Architecture uygulamanız hazır.\n\nGiriş için bu bağlantıya dokunun:\n${appUrl()}#k=${u.pin}\n\nYa da uygulamayı açıp giriş kodunuzu yazın: ${u.pin}\n\nAçtıktan sonra telefonunuza uygulama olarak da kurabilirsiniz.`
   : `Merhaba ${u.name}, YLCN Architecture uygulamasında "${roleWord(u.role)}" seçip adınıza dokunun ve giriş kodunuzu yazın: ${u.pin}`;
+const randPin = () => { let c; do c = Array.from({ length: CODE_LEN }, () => Math.floor(Math.random() * 10)).join(''); while (/^(\d)\1+$/.test(c) || db.users.some(x => String(x.pin) === c)); return c; };
+const pinField = (val, isNew) => `<div class="pinbox"><label for="upin"><span>${isNew ? 'Giriş şifresi' : 'Yeni giriş şifresi'} <span class="mute" style="font-weight:400">· ${CODE_LEN} rakam, siz belirleyin</span></span><input id="upin" name="pin" class="pinin" required inputmode="numeric" pattern="[0-9]{${CODE_LEN}}" minlength="${CODE_LEN}" maxlength="${CODE_LEN}" autocomplete="off" value="${esc(val)}" placeholder="${'0'.repeat(CODE_LEN)}"></label><button type="button" class="ghost" data-a="rndpin">${ic('dice')}Rastgele</button></div>`;
+const pinErr = (pin, id) => !new RegExp(`^\\d{${CODE_LEN}}$`).test(pin) ? `Şifre ${CODE_LEN} rakam olmalı.` : db.users.some(x => String(x.pin) === pin && x.id !== id) ? 'Bu şifre başka bir kişide kullanılıyor. Başka bir şifre seçin.' : '';
 let qrLib = null;
 async function drawQR(el, u) {
   try {
@@ -731,7 +735,7 @@ ${e ? person(e, roleName(e.role)) : `<div class="rolepick" role="radiogroup" ari
 <label for="un">Ad soyad<input id="un" name="name" required maxlength="80" autocomplete="off" value="${esc(v.name)}" placeholder="${role === 'client' ? 'Örn. Ayşe Demir' : 'Örn. Ali Çelik'}"></label>
 <label for="up"><span>Cep telefonu <span class="mute" style="font-weight:400">· WhatsApp daveti için</span></span><input id="up" name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" value="${esc(v.phone || '')}" placeholder="05xx xxx xx xx"></label>
 <div class="tradebox"${role === 'worker' ? '' : ' hidden'}><span class="lbl">Uzmanlığı</span><div class="pills">${TRADES.map(t => `<label><input type="radio" name="tradeSel" value="${esc(t)}" ${v.trade === t ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div><label for="utr">Listede yoksa yazın<input id="utr" name="trade" maxlength="60" value="${esc(TRADES.includes(v.trade) ? '' : (v.trade || ''))}" placeholder="Örn. Mermer"></label></div>
-${e ? '' : `<p class="small mute">${CODE_LEN} haneli giriş kodu kendiliğinden oluşur. Sonraki ekranda WhatsApp ile tek dokunuşla gönderirsiniz.</p>`}
+${e ? `<p class="small mute">Şifre: <b>${esc(e.pin)}</b> · <button type="button" class="linkbtn" data-a="m" data-id="newcode:${e.id}">Şifreyi değiştir</button></p>` : `${pinField(randPin(), true)}<p class="small mute">Bu şifreyle giriş yapacak. Kaydedince WhatsApp ile tek dokunuşla gönderirsiniz.</p>`}
 <button class="pri lg">${e ? ic('check') + 'Kaydet' : ic('userplus') + 'Kaydet ve davet et'}</button></form>`);
   }
   if (k === 'invite') {
@@ -741,7 +745,7 @@ ${e ? '' : `<p class="small mute">${CODE_LEN} haneli giriş kodu kendiliğinden 
       : [['phone', 'Uygulamayı açar.'], ['user', `“${roleWord(p.role)}” seçip adına dokunur.`], ['lock', 'Bu kodu yazar.']];
     return sheet(fresh ? 'Kişi eklendi' : 'Davet gönder', `<div class="invite">
 ${fresh ? `<p class="okline">${ic('checkc')}<span><b>${esc(p.name)}</b> eklendi. Şimdi giriş kodunu gönderin.</span></p>` : person(p, roleName(p.role) + (p.phone ? ' · ' + p.phone : ''))}
-<div><div class="code" aria-label="Giriş kodu ${esc(p.pin)}">${[...String(p.pin)].map(c => `<b>${esc(c)}</b>`).join('')}</div><p class="small mute center">Giriş kodu</p></div>
+<div><div class="code" aria-label="Giriş kodu ${esc(p.pin)}">${[...String(p.pin)].map(c => `<b>${esc(c)}</b>`).join('')}</div><p class="small mute center">Giriş şifresi</p></div>
 ${LIVE ? `<div class="qr" id="qr" data-id="${p.id}"></div><p class="small mute center" style="margin-top:-6px">Yanınızdaysa telefon kamerasıyla okutsun, doğrudan giriş yapar.</p>` : ''}
 <ol class="isteps">${steps.map(([i, t]) => `<li><span class="ico">${ic(i)}</span><span>${t}</span></li>`).join('')}</ol>
 <a class="btn wa lg" href="https://wa.me/${wn}?text=${enc}" target="_blank" rel="noopener">${ic('wa')}WhatsApp ile gönder</a>
@@ -756,15 +760,15 @@ ${fresh && p.role === 'client' ? `<button class="pri lg" data-a="newproj" data-i
     const ps = p.role === 'client' ? db.projects.filter(x => x.clientId === p.id) : [];
     const ts = p.role === 'worker' ? db.tasks.filter(t => t.workerId === p.id && t.status !== 'done') : [];
     const tel = String(p.phone || '').replace(/[^\d+]/g, '');
-    return sheet(p.name, `<div class="pinfo">${av(p, 'l')}<div><b>${esc(p.name)}</b><span class="mute">${esc(roleName(p.role))}${p.trade ? ' · ' + esc(p.trade) : ''}</span>${tel ? `<a href="tel:${esc(tel)}">${ic('phone')}${esc(p.phone)}</a>` : ''}</div></div>
+    return sheet(p.name, `<div class="pinfo">${av(p, 'l')}<div><b>${esc(p.name)}</b><span class="mute">${esc(roleName(p.role))}${p.trade ? ' · ' + esc(p.trade) : ''}</span>${tel ? `<a href="tel:${esc(tel)}">${ic('phone')}${esc(p.phone)}</a>` : ''}<span class="chip">${ic('lock')}Şifre ${esc(p.pin)}</span></div></div>
 ${ps.length ? `<div><h3 class="small mute">Projeleri</h3><div class="list">${ps.map(x => `<button class="ghost lrow" data-a="open" data-id="${x.id}"><span><b>${esc(x.name)}</b><span class="small mute">%${pct(projProg(x.id))} · teslim ${fds(x.end)}</span></span>${ic('next')}</button>`).join('')}</div></div>` : ''}
 ${ts.length ? `<div><h3 class="small mute">Açık görevleri</h3><div class="list">${ts.slice(0, 6).map(t => `<div class="row between"><span>${esc(t.title)}<br><span class="small mute">${esc(proj(t.projectId)?.name || '')}</span></span>${chip(t)}</div>`).join('')}</div></div>` : ''}
 <button class="pri lg" data-a="m" data-id="invite:${p.id}">${ic('send')}Daveti gönder</button>
-<div class="ibtns"><button data-a="m" data-id="pedit:${p.id}">${ic('edit')}Düzenle</button><button data-a="m" data-id="newcode:${p.id}">${ic('lock')}Yeni kod</button>${p.id !== session ? `<button class="danger" data-a="m" data-id="deluser:${p.id}">${ic('trash')}Kaldır</button>` : ''}</div>`);
+<div class="ibtns"><button data-a="m" data-id="pedit:${p.id}">${ic('edit')}Düzenle</button><button data-a="m" data-id="newcode:${p.id}">${ic('lock')}Şifreyi değiştir</button>${p.id !== session ? `<button class="danger" data-a="m" data-id="deluser:${p.id}">${ic('trash')}Kişiyi çıkar</button>` : ''}</div>`);
   }
   if (k === 'wipe') return sheet('Tüm veriler silinsin mi?', `<p>Projeler, kişiler, görevler, fotoğraf kayıtları ve teklifler bu sayfayı açan bütün cihazlardan silinir. Bu işlem geri alınamaz.</p><div class="row"><button class="pri danger" data-a="wipe">${ic('trash')}Hepsini sil</button><button data-a="close">Vazgeç</button></div>`);
-  if (k === 'newcode') return sheet('Yeni giriş kodu', `${person(user(id))}<p>Bu kişiye yeni bir giriş kodu verilsin mi? Eski kod çalışmaz olur${LIVE ? ' ve eski kodla açık olan telefonlardaki oturum kapanır' : ''}. Telefon kaybolduğunda ya da kod başkasının eline geçtiğinde kullanın.</p><div class="row"><button class="pri" data-a="newcode" data-id="${esc(id)}">Yeni kod ver</button><button data-a="close">Vazgeç</button></div>`);
-  if (k === 'deluser') return sheet('Kişiyi kaldır', `${person(user(id))}<p>Bu kişi uygulamadan kaldırılsın mı? Geçmiş kayıtlar silinmez.</p><div class="row"><button class="pri" data-a="deluser" data-id="${esc(id)}">${ic('trash')}Kaldır</button><button data-a="close">Vazgeç</button></div>`);
+  if (k === 'newcode') { const p = db.users.find(x => x.id === id); if (!p) return ''; return sheet('Şifreyi değiştir', `<form class="form" data-f="code" data-id="${esc(id)}">${person(p, 'Şu anki şifre: ' + p.pin)}${pinField('', false)}<p class="small mute">Eski şifre çalışmaz olur${LIVE ? ' ve eski şifreyle açık olan telefonlardaki oturum kapanır' : ''}. Telefon kaybolduğunda ya da şifre başkasının eline geçtiğinde kullanın.</p><button class="pri lg">${ic('lock')}Şifreyi kaydet</button></form>`); }
+  if (k === 'deluser') { const p = db.users.find(x => x.id === id); if (!p) return ''; const open = p.role === 'worker' ? db.tasks.filter(t => t.workerId === id && t.status !== 'done').length : p.role === 'client' ? db.projects.filter(x => x.clientId === id).length : 0; return sheet('Kişiyi çıkar', `${person(p, roleName(p.role))}<p><b>${esc(p.name)}</b> uygulamadan çıkarılsın mı? Şifresi hemen çalışmaz olur${LIVE ? ', açık oturumu kapanır' : ''}. Geçmiş kayıtlar, fotoğraflar ve mesajlar silinmez.</p>${open ? `<p class="note">${ic('alert')}<span>${p.role === 'worker' ? `${open} açık görevi var. Çıkardıktan sonra bu görevleri başka bir ustaya atayın.` : `${open} projesi var. Proje kalır, ama müşteri artık ilerlemeyi göremez.`}</span></p>` : ''}<div class="row"><button class="pri danger" data-a="deluser" data-id="${esc(id)}">${ic('trash')}Evet, çıkar</button><button data-a="close">Vazgeç</button></div>`); }
   if (k === 'reset') return sheet('Örnek verilere dön', `<p>Yaptığınız tüm değişiklikler silinip örnek veriler yüklenecek.</p><div class="row"><button class="pri" data-a="reset">${ic('undo')}Sıfırla</button><button data-a="close">Vazgeç</button></div>`);
   return '';
 }
@@ -873,9 +877,9 @@ const demoApi = {
   async issue(pid, kind, text) { db.issues.push({ id: uid(), projectId: pid, userId: session, kind, text, at: Date.now(), done: false }); notify(admins(), `${me().name} ${kind.toLocaleLowerCase('tr-TR')} bildirdi: ${text.slice(0, 80)}`); },
   async pay(v) { db.payments.push({ id: uid(), projectId: ui.pid, paid: false, ...v }); },
   async change(v) { const p = proj(ui.pid); db.changes.push({ id: uid(), projectId: p.id, status: 'pending', at: Date.now(), ...v }); notify(p.clientId, `Yeni ek iş teklifi: ${v.title}. Kararınızı bekliyor.`); },
-  async person(v) { let pin; do pin = String(1000 + Math.floor(Math.random() * 9000)); while (db.users.some(x => x.pin === pin)); db.users.push({ id: uid(), pin, ...v }); return pin; },
+  async person(v) { const pin = v.pin || randPin(); const e = pinErr(pin); if (e) throw new Error(e); db.users.push({ id: uid(), ...v, pin }); return pin; },
   async editPerson(id, v) { Object.assign(db.users.find(x => x.id === id), v); },
-  async newCode(id) { const u = db.users.find(x => x.id === id); let pin; do pin = String(1000 + Math.floor(Math.random() * 9000)); while (db.users.some(x => x.pin === pin)); u.pin = pin; return pin; },
+  async newCode(id, pin) { const u = db.users.find(x => x.id === id); pin = pin || randPin(); const e = pinErr(pin, id); if (e) throw new Error(e); u.pin = pin; return pin; },
   async saveTender(id, v) {
     let t = tender(id); const was = t ? t.invited.slice() : [];
     if (t) Object.assign(t, v); else { t = { id: uid(), status: 'open', awardedBid: null, at: Date.now(), ...v }; db.tenders.push(t); }
@@ -979,8 +983,8 @@ const liveApi = {
   async pay(v) { ok(await sb.from('payments').insert({ project_id: ui.pid, title: v.title, amount: v.amount, due: v.due })); },
   async change(v) { ok(await sb.from('changes').insert({ project_id: ui.pid, title: v.title, descr: v.desc || '', cost: v.cost, days: v.days })); },
   async editPerson(id, v) { ok(await upd('profiles', id, { name: v.name, phone: v.phone || '', trade: v.trade || '' })); },
-  async person(v) { return ok(await sb.rpc('add_person', { p_name: v.name, p_role: v.role, p_trade: v.trade || '', p_phone: v.phone || '' })); },
-  async newCode(id) { return ok(await sb.rpc('new_login_code', { p_id: id })); },
+  async person(v) { return ok(await sb.rpc('add_person', v.pin ? { p_name: v.name, p_role: v.role, p_trade: v.trade || '', p_phone: v.phone || '', p_code: v.pin } : { p_name: v.name, p_role: v.role, p_trade: v.trade || '', p_phone: v.phone || '' })); },
+  async newCode(id, pin) { return pin ? ok(await sb.rpc('set_login_code', { p_id: id, p_code: pin })) : ok(await sb.rpc('new_login_code', { p_id: id })); },
   async saveTender(id, v) {
     const row = { title: v.title, project_id: v.projectId, site: v.site, trade: v.trade, descr: v.desc, deadline: v.deadline, items: v.items };
     const was = id ? tender(id).invited : [];
@@ -1061,9 +1065,10 @@ const A = {
   appr: async (id, el) => { const v = el ? el.checked : !db.settings.approval; try { await api.setApproval(v); db.settings.approval = v; save(); toast('Ayar kaydedildi.'); } catch (e) { toast(errText(e), 1); if (el) el.checked = !v; } },
   copy: async () => { try { await navigator.clipboard.writeText(JSON.stringify(db)); toast('Veriler panoya kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
   reset: () => { ui.view = ''; ui.modal = null; run(() => api.reset(), 'Örnek veriler yüklendi.'); },
-  deluser: id => { ui.modal = null; run(() => api.delUser(id), 'Kişi kaldırıldı.'); },
+  deluser: id => { ui.modal = null; const n = user(id).name; run(() => api.delUser(id), `${n} çıkarıldı. Şifresi artık çalışmaz.`); },
   newcode: id => { ui.modal = null; const n = user(id).name; run(() => api.newCode(id), c => `${n} için yeni kod: ${c}`).then(() => { if (db.users.some(x => x.id === id) && !ui.modal) { ui.fresh = null; ui.modal = 'invite:' + id; render(); } }); },
   ptab: id => { ui.ptab = id; render(); },
+  rndpin: (id, el) => { const i = el.closest('form')?.querySelector('#upin'); if (i) { i.value = randPin(); i.focus(); } },
   icopy: async id => { try { await navigator.clipboard.writeText(inviteText(user(id))); toast('Davet mesajı kopyalandı.'); } catch (e) { toast('Kopyalama bu ortamda izinli değil.', 1); } },
   ishare: async id => { try { await navigator.share({ title: 'YLCN Architecture', text: inviteText(user(id)) }); } catch (e) { } },
   newproj: id => { ui.preClient = id; ui.view = 'projeler'; ui.modal = 'project'; render(); },
@@ -1095,6 +1100,12 @@ const F = {
       if (nc) { const code = String(await api.person(nc)); if (LIVE) await api.load(); newc = db.users.find(x => String(x.pin) === code); if (!newc) throw new Error('Müşteri eklenemedi.'); v.clientId = newc.id; }
       const pid = await api.saveProject(id, v, !!d.tpl); if (!id) { ui.view = 'proje'; ui.pid = pid; ui.tab = 'gorevler'; }
     }, nc ? 'Proje ve müşteri kaydedildi.' : 'Proje kaydedildi.').then(() => { if (newc && db.users.some(x => x.id === newc.id)) { ui.fresh = newc.id; ui.modal = 'invite:' + newc.id; render(); } });
+  },
+  code: (d, f) => {
+    const id = f.dataset.id, pin = String(d.pin || '').replace(/\D/g, ''), pe = pinErr(pin, id);
+    if (pe) { toast(pe, 1); return $('#upin')?.focus(); }
+    const n = user(id).name; ui.modal = null;
+    run(() => api.newCode(id, pin), `${n} için yeni şifre kaydedildi.`).then(() => { if (db.users.some(x => x.id === id && String(x.pin) === pin) && !ui.modal) { ui.fresh = null; ui.modal = 'invite:' + id; render(); } });
   },
   setup: d => {
     const name = d.name.trim(), pin = String(d.pin || '').trim();
@@ -1143,8 +1154,9 @@ const F = {
     const name = (d.name || '').trim(); if (!name) return toast('Ad soyad yazın.', 1);
     const v = { name, phone: (d.phone || '').trim(), trade: role === 'worker' ? ((d.trade || '').trim() || d.tradeSel || '') : '' };
     if (id) { ui.modal = 'pinfo:' + id; return run(() => api.editPerson(id, v), 'Kaydedildi.'); }
+    const pin = String(d.pin || '').replace(/\D/g, ''), pe = pinErr(pin); if (pe) { toast(pe, 1); return $('#upin')?.focus(); }
     ui.modal = null; let code = '';
-    run(async () => { code = String(await api.person({ ...v, role })); }, `${name} eklendi.`).then(() => {
+    run(async () => { code = String(await api.person({ ...v, role, pin })); }, `${name} eklendi.`).then(() => {
       const u = db.users.find(x => String(x.pin) === code && x.name === name); if (!u) return;
       if (me()?.role === 'admin' && (ui.view === 'kisiler' || ui.view === 'panel' || !ui.view)) { ui.view = 'kisiler'; ui.ptab = role; }
       ui.fresh = u.id; ui.modal = 'invite:' + u.id; render();

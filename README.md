@@ -89,7 +89,8 @@ Böylece "moloz tahliyesi" ile "komple kablo yenileme" ilerlemeye aynı oranda e
 - Kaydedince **davet ekranı** açılır: büyük giriş kodu, kişinin numarasına hazır mesajla **WhatsApp**, SMS, kopyala, paylaş.
 - Sunucu modunda mesajdaki bağlantı (`…#k=KOD`) kişiyi **kendiliğinden giriş yaptırır**; yanınızdaysa **QR kodu** telefon kamerasıyla okutması yeter.
 - Yeni proje açarken listede olmayan müşteri aynı formdan eklenir.
-- Kişi kartından düzenleme, yeni kod, daveti yeniden gönderme ve kaldırma.
+- **Şifreyi mimar belirler:** kişi eklerken şifre alanı önerilen bir şifreyle dolu gelir; mimar dilediği şifreyi yazar ya da "Rastgele" der. Aynı şifre iki kişide olamaz.
+- Kişi kartından düzenleme, **şifreyi değiştirme** (eski şifre ve o şifreyle açık oturumlar kapanır), daveti yeniden gönderme ve **kişiyi çıkarma** (şifresi hemen çalışmaz olur, geçmiş kayıtlar kalır).
 
 ### Teklifler kimde görünür
 - **Mimar:** bütün talepleri ve bütün fiyatları görür.

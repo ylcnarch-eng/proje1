@@ -431,3 +431,11 @@ div.items{display:grid;gap:12px}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 .newc{display:grid;gap:8px;padding:14px;border-radius:14px;background:var(--panel2)}
 .newc input{background:var(--panel)}
+.pinbox{display:flex;gap:10px;align-items:flex-end}
+.pinbox label{flex:1}
+.pinbox>button{flex:none;min-height:48px}
+.pinin{font-size:22px;font-weight:700;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.pinfo .chip{margin-top:6px;justify-self:start}
+.pinfo .chip::before{display:none}
+.pinfo .chip svg.i{width:15px;height:15px}
+.pri.danger{background:var(--red);border-color:var(--red);color:light-dark(#fff,#2a0b0d)}

@@ -479,8 +479,45 @@ begin
   return c;
 end $$;
 
+-- Mimarın kendi belirlediği şifre (8 rakam, herkesinkinden farklı)
+create or replace function public.check_code(p_code text, p_id uuid default null) returns text
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_code is null or p_code !~ '^[0-9]{8}$' then raise exception 'Şifre 8 rakam olmalı.'; end if;
+  if exists (select 1 from profiles where code = p_code and id is distinct from p_id) then
+    raise exception 'Bu şifre başka bir kişide kullanılıyor. Başka bir şifre seçin.';
+  end if;
+  return p_code;
+end $$;
+
+create or replace function public.add_person(p_name text, p_role text, p_trade text, p_phone text, p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not public.is_admin() then raise exception 'Yalnızca mimar kişi ekleyebilir.'; end if;
+  if coalesce(p_code, '') = '' then return public.add_person(p_name, p_role, p_trade, p_phone); end if;
+  perform public.check_code(p_code);
+  insert into profiles (name, role, trade, phone, code) values (trim(p_name), p_role, coalesce(p_trade, ''), coalesce(p_phone, ''), p_code) returning code into c;
+  return c;
+end $$;
+
+-- Mimar bir kişinin şifresini kendisi belirler: eski cihazların oturumu kapanır
+create or replace function public.set_login_code(p_id uuid, p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not public.is_admin() then raise exception 'Yalnızca mimar şifre belirleyebilir.'; end if;
+  perform public.check_code(p_code, p_id);
+  update profiles set code = p_code where id = p_id returning code into c;
+  if c is null then raise exception 'Kişi bulunamadı.'; end if;
+  delete from devices where profile_id = p_id and user_id <> auth.uid();
+  return c;
+end $$;
+
+revoke execute on function public.check_code(text, uuid) from public, anon, authenticated;
 grant execute on function public.claim(text), public.whoami(), public.leave(), public.people(),
-  public.add_person(text, text, text, text), public.new_login_code(uuid) to authenticated;
+  public.add_person(text, text, text, text), public.add_person(text, text, text, text, text),
+  public.new_login_code(uuid), public.set_login_code(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Fotoğraf deposu
